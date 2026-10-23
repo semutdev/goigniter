@@ -1,6 +1,7 @@
 package upload
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -17,7 +18,10 @@ type Config struct {
 	// UploadPath is the destination directory (relative to project root or absolute)
 	UploadPath string
 
-	// AllowedTypes is a pipe-separated list of allowed file extensions (e.g., "gif|jpg|jpeg|png|pdf")
+	// AllowedTypes is a pipe-separated list of allowed file extensions (e.g., "gif|jpg|jpeg|png|pdf").
+	// Required: uploads are rejected with ErrNoAllowedTypes when empty.
+	// Extensions that browsers execute (html, svg, js, ...) are always
+	// rejected, even if listed here.
 	AllowedTypes string
 
 	// MaxSize is the maximum file size in KB (0 = no limit)
@@ -77,6 +81,7 @@ var (
 	ErrInvalidDim     = errors.New("the image dimensions are invalid")
 	ErrSuspiciousFile = errors.New("the uploaded file appears to be suspicious or malicious")
 	ErrMimeMismatch   = errors.New("file extension does not match the detected content type")
+	ErrNoAllowedTypes = errors.New("upload: Config.AllowedTypes must list the allowed file extensions")
 )
 
 // New creates a new Upload instance with default configuration
@@ -96,6 +101,10 @@ func (u *Upload) Do(field string, r *http.Request) (*Result, error) {
 	// Parse multipart form if needed
 	if r.MultipartForm == nil {
 		if err := r.ParseMultipartForm(32 << 20); err != nil {
+			var maxBytesErr *http.MaxBytesError
+			if errors.As(err, &maxBytesErr) {
+				return nil, ErrFileTooBig
+			}
 			return nil, ErrNoFile
 		}
 	}
@@ -106,69 +115,7 @@ func (u *Upload) Do(field string, r *http.Request) (*Result, error) {
 		return nil, ErrNoFile
 	}
 
-	u.file = fileHeaders[0]
-
-	// Validate upload path
-	if err := u.validatePath(); err != nil {
-		return nil, err
-	}
-
-	// Validate file
-	if err := u.validateFile(); err != nil {
-		return nil, err
-	}
-
-	// Read file content
-	src, err := u.file.Open()
-	if err != nil {
-		return nil, ErrInvalidFile
-	}
-	defer src.Close()
-
-	// Generate filename
-	filename := u.generateFilename()
-
-	// Create full path
-	fullPath := filepath.Join(u.config.UploadPath, filename)
-
-	// Check if file exists
-	if !u.config.Overwrite {
-		if _, err := os.Stat(fullPath); err == nil {
-			return nil, ErrFileExists
-		}
-	}
-
-	// Create destination file
-	dst, err := os.Create(fullPath)
-	if err != nil {
-		return nil, ErrWriteFailed
-	}
-	defer dst.Close()
-
-	// Copy file
-	written, err := io.Copy(dst, src)
-	if err != nil {
-		return nil, ErrWriteFailed
-	}
-
-	// Build result
-	ext := strings.ToLower(filepath.Ext(filename))
-	u.result = &Result{
-		FileName:     filename,
-		OriginalName: u.file.Filename,
-		FileType:     u.mimeType,
-		FilePath:     fullPath,
-		FileSize:     written,
-		FileExt:      ext,
-		IsImage:      u.isImage(),
-	}
-
-	// Get image dimensions if applicable
-	if u.result.IsImage {
-		u.result.ImageWidth, u.result.ImageHeight, u.result.ImageType = GetImageDimensions(fullPath)
-	}
-
-	return u.result, nil
+	return u.DoWithFile(fileHeaders[0])
 }
 
 // DoWithFile performs upload with multipart.FileHeader directly
@@ -200,16 +147,17 @@ func (u *Upload) DoWithFile(fileHeader *multipart.FileHeader) (*Result, error) {
 	// Create full path
 	fullPath := filepath.Join(u.config.UploadPath, filename)
 
-	// Check if file exists
+	// Create destination file. Without Overwrite, O_EXCL makes the
+	// existence check and the creation a single atomic step.
+	flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
 	if !u.config.Overwrite {
-		if _, err := os.Stat(fullPath); err == nil {
+		flags = os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	}
+	dst, err := os.OpenFile(fullPath, flags, 0644)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
 			return nil, ErrFileExists
 		}
-	}
-
-	// Create destination file
-	dst, err := os.Create(fullPath)
-	if err != nil {
 		return nil, ErrWriteFailed
 	}
 	defer dst.Close()
@@ -217,6 +165,8 @@ func (u *Upload) DoWithFile(fileHeader *multipart.FileHeader) (*Result, error) {
 	// Copy file
 	written, err := io.Copy(dst, src)
 	if err != nil {
+		dst.Close()
+		os.Remove(fullPath)
 		return nil, ErrWriteFailed
 	}
 
@@ -264,6 +214,10 @@ func (u *Upload) validatePath() error {
 
 // validateFile validates the uploaded file
 func (u *Upload) validateFile() error {
+	if strings.TrimSpace(u.config.AllowedTypes) == "" {
+		return ErrNoAllowedTypes
+	}
+
 	// Check file size
 	if u.config.MaxSize > 0 && u.file.Size > u.config.MaxSize*1024 {
 		return ErrFileTooBig
@@ -287,6 +241,9 @@ func (u *Upload) validateFile() error {
 		"asp", "aspx", "jsp", "jspx", "war",
 		"htaccess", "htpasswd",
 		"shtml", "stm", "shtm",
+		// Executed by the browser when served from the app's own origin
+		// (stored XSS): HTML, SVG and JavaScript.
+		"html", "htm", "xhtml", "xht", "svg", "svgz", "js", "mjs",
 	}
 	for _, dangerous := range dangerousExtensions {
 		if ext == dangerous {
@@ -313,6 +270,11 @@ func (u *Upload) validateFile() error {
 		return ErrSuspiciousFile
 	}
 
+	// Windows strips trailing dots and spaces ("shell.php." -> "shell.php")
+	if strings.HasSuffix(u.file.Filename, ".") || strings.HasSuffix(u.file.Filename, " ") {
+		return ErrSuspiciousFile
+	}
+
 	// Check for path traversal in filename
 	if strings.Contains(u.file.Filename, "..") ||
 		strings.Contains(u.file.Filename, "/") ||
@@ -321,11 +283,9 @@ func (u *Upload) validateFile() error {
 	}
 
 	// Check allowed types
-	if u.config.AllowedTypes != "" {
-		allowed := strings.Split(strings.ToLower(u.config.AllowedTypes), "|")
-		if !contains(allowed, ext) {
-			return ErrInvalidType
-		}
+	allowed := strings.Split(strings.ToLower(u.config.AllowedTypes), "|")
+	if ext == "" || !contains(allowed, ext) {
+		return ErrInvalidType
 	}
 
 	// Validate that extension matches detected MIME type
@@ -344,7 +304,6 @@ var allowedMimeTypes = map[string][]string{
 	"png":  {"image/png"},
 	"gif":  {"image/gif"},
 	"webp": {"image/webp"},
-	"svg":  {"image/svg+xml", "text/plain", "application/xml"},
 	"bmp":  {"image/bmp", "image/x-bmp"},
 	"ico":  {"image/x-icon", "image/vnd.microsoft.icon"},
 	// Documents
@@ -376,7 +335,8 @@ var allowedMimeTypes = map[string][]string{
 func (u *Upload) validateMimeType(ext string) error {
 	allowedMimes, hasMapping := allowedMimeTypes[ext]
 	if !hasMapping {
-		// No mapping defined, allow but log warning
+		// No content check for this extension; it is accepted only because
+		// the developer listed it in AllowedTypes.
 		return nil
 	}
 
@@ -553,12 +513,17 @@ func sanitizeFilename(name string) string {
 	return name
 }
 
-// randomString generates a random string
+// randomString generates a cryptographically random string, so generated
+// file names can be neither guessed nor collide.
 func randomString(length int) string {
 	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	b := make([]byte, length)
+	if _, err := rand.Read(b); err != nil {
+		panic("upload: failed to generate random file name: " + err.Error())
+	}
 	for i := range b {
-		b[i] = charset[time.Now().UnixNano()%int64(len(charset))]
+		// 256 % 62 != 0 gives a slight bias; irrelevant for 32-char names.
+		b[i] = charset[int(b[i])%len(charset)]
 	}
 	return string(b)
 }

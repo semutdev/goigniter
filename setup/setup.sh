@@ -87,8 +87,8 @@ if [ "$DB_TYPE" == "mysql" ]; then
     [ -n "$DB_NAME_INPUT" ] && DB_NAME="$DB_NAME_INPUT"
 fi
 
-# Generate APP_KEY (32 chars)
-APP_KEY=$(openssl rand -base64 32 | tr -d '\n' | cut -c1-32)
+# Generate APP_KEY (64 hex chars)
+APP_KEY=$(openssl rand -hex 32)
 
 # Module path
 MODULE_PATH="github.com/$(whoami)/$APP_NAME"

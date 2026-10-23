@@ -43,8 +43,16 @@ var (
 	configOnce sync.Once
 )
 
+// MinSecretLength is the minimum accepted length of Config.Secret in bytes.
+const MinSecretLength = 32
+
 // Init initializes the session with the given configuration.
+// It panics if Secret is shorter than MinSecretLength, because a weak or
+// empty secret lets anyone forge session cookies.
 func Init(cfg Config) {
+	if len(cfg.Secret) < MinSecretLength {
+		panic("session: Secret must be at least 32 bytes (generate one with session.MustGenerateKeyHex(32))")
+	}
 	configOnce.Do(func() {
 		config = cfg
 		if config.CookieName == "" {
@@ -92,6 +100,10 @@ func Get(c *core.Context) *Session {
 
 // Save saves the session to a cookie.
 func (s *Session) Save(c *core.Context) error {
+	if len(config.Secret) < MinSecretLength {
+		return ErrNotInitialized
+	}
+
 	// Update expiry
 	s.ExpiresAt = time.Now().Unix() + int64(config.MaxAge)
 
@@ -299,7 +311,11 @@ func sign(data string) string {
 }
 
 // verify checks an HMAC signature.
+// It always fails when the session has not been initialized with a secret.
 func verify(data, signature string) bool {
+	if len(config.Secret) < MinSecretLength {
+		return false
+	}
 	expected := sign(data)
 	return hmac.Equal([]byte(expected), []byte(signature))
 }
@@ -359,7 +375,9 @@ func decrypt(ciphertext, key []byte) ([]byte, error) {
 // generateID generates a random session ID.
 func generateID() string {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		panic("session: failed to generate session ID: " + err.Error())
+	}
 	return hex.EncodeToString(b)
 }
 
@@ -377,6 +395,7 @@ func splitOnce(s, sep string) []string {
 var (
 	ErrInvalidSession   = &SessionError{"invalid session"}
 	ErrInvalidSignature = &SessionError{"invalid signature"}
+	ErrNotInitialized   = &SessionError{"session not initialized, call session.Init() first"}
 )
 
 type SessionError struct {

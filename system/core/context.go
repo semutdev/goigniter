@@ -3,10 +3,14 @@ package core
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -178,13 +182,15 @@ func (c *Context) BindWithLimit(dest any, maxBytes int64) error {
 		return ErrBodyTooLarge
 	}
 
-	// Limit the reader
-	limitedReader := io.LimitReader(c.Request.Body, maxBytes+1)
+	// Limit the reader; MaxBytesReader reports overflow as an error
+	// instead of silently truncating the JSON.
+	limitedReader := http.MaxBytesReader(c.Response, c.Request.Body, maxBytes)
 	decoder := json.NewDecoder(limitedReader)
 
 	err := decoder.Decode(dest)
 	if err != nil {
-		if err.Error() == "http: request body too large" {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
 			return ErrBodyTooLarge
 		}
 		return err
@@ -223,14 +229,44 @@ func (c *Context) Path() string {
 	return c.Request.URL.Path
 }
 
+// IP returns the client IP address (without port).
+//
+// By default it is the address of the TCP peer. X-Forwarded-For and
+// X-Real-IP are only honored when the peer is a trusted proxy registered
+// with Application.SetTrustedProxies; otherwise any client could spoof
+// them to evade rate limits or IP-based rules.
 func (c *Context) IP() string {
-	if xff := c.Request.Header.Get("X-Forwarded-For"); xff != "" {
-		return xff
+	remote := c.Request.RemoteAddr
+	if host, _, err := net.SplitHostPort(remote); err == nil {
+		remote = host
 	}
-	if xri := c.Request.Header.Get("X-Real-IP"); xri != "" {
-		return xri
+
+	if c.app == nil || !c.app.isTrustedProxy(remote) {
+		return remote
 	}
-	return c.Request.RemoteAddr
+
+	// Walk X-Forwarded-For right to left: entries appended by our own
+	// proxies come last, the first untrusted one is the real client.
+	if xff := c.Request.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+		parts := strings.Split(strings.Join(xff, ","), ",")
+		for i := len(parts) - 1; i >= 0; i-- {
+			ip := strings.TrimSpace(parts[i])
+			if _, err := netip.ParseAddr(ip); err != nil {
+				return remote
+			}
+			if !c.app.isTrustedProxy(ip) {
+				return ip
+			}
+		}
+		return strings.TrimSpace(parts[0])
+	}
+
+	if xri := strings.TrimSpace(c.Request.Header.Get("X-Real-IP")); xri != "" {
+		if _, err := netip.ParseAddr(xri); err == nil {
+			return xri
+		}
+	}
+	return remote
 }
 
 func (c *Context) Header(name string) string {

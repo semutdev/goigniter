@@ -1,24 +1,48 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
+	"log"
 	"net/http"
+	"net/netip"
 	"os"
 	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Application is the main framework instance.
 type Application struct {
-	router      *Router
-	middlewares []Middleware
-	groups      []*Group
-	renderer    *TemplateEngine
+	router         *Router
+	middlewares    []Middleware
+	groups         []*Group
+	renderer       *TemplateEngine
+	trustedProxies []netip.Prefix
+	debug          bool
+	bodyLimit      int64
+}
+
+// DefaultBodyLimit is the default maximum request body size (32 MB).
+const DefaultBodyLimit int64 = 32 << 20
+
+// SetDebug controls whether handler errors are sent to the client.
+// Keep it off in production: error messages can leak SQL, credentials or
+// file paths. Errors are always logged server-side.
+func (app *Application) SetDebug(debug bool) {
+	app.debug = debug
+}
+
+// SetBodyLimit sets the maximum request body size in bytes for every
+// request (default DefaultBodyLimit). Larger bodies fail to read with
+// *http.MaxBytesError. A value <= 0 removes the limit.
+func (app *Application) SetBodyLimit(limit int64) {
+	app.bodyLimit = limit
 }
 
 // Group represents a route group with shared prefix and middleware.
@@ -26,6 +50,44 @@ type Group struct {
 	prefix      string
 	middlewares []Middleware
 	app         *Application
+}
+
+// SetTrustedProxies sets the reverse proxies (IPs or CIDR ranges, e.g.
+// "127.0.0.1", "10.0.0.0/8") whose X-Forwarded-For and X-Real-IP headers
+// Context.IP trusts. With no trusted proxies, the headers are ignored.
+func (app *Application) SetTrustedProxies(proxies ...string) error {
+	prefixes := make([]netip.Prefix, 0, len(proxies))
+	for _, p := range proxies {
+		if strings.Contains(p, "/") {
+			prefix, err := netip.ParsePrefix(p)
+			if err != nil {
+				return fmt.Errorf("invalid trusted proxy %q: %w", p, err)
+			}
+			prefixes = append(prefixes, prefix.Masked())
+			continue
+		}
+		addr, err := netip.ParseAddr(p)
+		if err != nil {
+			return fmt.Errorf("invalid trusted proxy %q: %w", p, err)
+		}
+		prefixes = append(prefixes, netip.PrefixFrom(addr, addr.BitLen()))
+	}
+	app.trustedProxies = prefixes
+	return nil
+}
+
+func (app *Application) isTrustedProxy(ip string) bool {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	for _, prefix := range app.trustedProxies {
+		if prefix.Contains(addr) {
+			return true
+		}
+	}
+	return false
 }
 
 // Use adds global middleware to the application.
@@ -182,17 +244,59 @@ func (app *Application) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	ctx.params = params
 
+	if app.bodyLimit > 0 && r.Body != nil {
+		r.Body = http.MaxBytesReader(w, r.Body, app.bodyLimit)
+	}
+
 	finalHandler := applyMiddleware(handler, app.middlewares...)
 	if err := finalHandler(ctx); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		app.handleError(ctx, err)
 	}
 }
 
-// Run starts the HTTP server on the given address.
+// handleError logs a handler error and, unless a response was already
+// written, sends an error response. The error text is only sent in debug mode.
+func (app *Application) handleError(c *Context, err error) {
+	log.Printf("[ERROR] %s %s: %v", c.Request.Method, c.Request.URL.Path, err)
+	if c.written {
+		return
+	}
+
+	code := http.StatusInternalServerError
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(err, &maxBytesErr) || errors.Is(err, ErrBodyTooLarge) {
+		code = http.StatusRequestEntityTooLarge
+	}
+
+	msg := http.StatusText(code)
+	if app.debug {
+		msg = err.Error()
+	}
+	http.Error(c.Response, msg, code)
+}
+
+// Run starts the HTTP server on the given address with timeouts that
+// protect against slow-client (Slowloris) attacks. Use RunServer to
+// customize them.
 func (app *Application) Run(addr string) error {
+	return app.RunServer(&http.Server{
+		Addr:              addr,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      120 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	})
+}
+
+// RunServer starts srv with the application as its handler (if srv.Handler
+// is nil). Set the timeouts on srv: a zero timeout means none.
+func (app *Application) RunServer(srv *http.Server) error {
+	if srv.Handler == nil {
+		srv.Handler = app
+	}
 	// Print banner automatically
-	printBanner(addr)
-	return http.ListenAndServe(addr, app)
+	printBanner(srv.Addr)
+	return srv.ListenAndServe()
 }
 
 // printBanner prints the startup banner

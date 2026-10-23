@@ -220,3 +220,83 @@ func TestTemplateEngine_GlobalParse(t *testing.T) {
 		}
 	}
 }
+
+func TestApplication_HidesErrorDetails(t *testing.T) {
+	secret := "Error 1045: Access denied for user 'root'@'10.1.2.3'"
+	handler := func(c *Context) error { return &TemplateError{Message: secret} }
+
+	app := New()
+	app.GET("/", handler)
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "root") {
+		t.Errorf("error details leaked to client: %q", rec.Body.String())
+	}
+
+	app.SetDebug(true)
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	if !strings.Contains(rec.Body.String(), secret) {
+		t.Errorf("debug mode should show error, got %q", rec.Body.String())
+	}
+}
+
+func TestApplication_ErrorAfterWriteKeepsResponse(t *testing.T) {
+	app := New()
+	app.GET("/", func(c *Context) error {
+		c.String(http.StatusOK, "partial")
+		return &TemplateError{Message: "boom"}
+	})
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	if rec.Body.String() != "partial" {
+		t.Errorf("body = %q, want only the already-written response", rec.Body.String())
+	}
+}
+
+func TestApplication_BodyLimit(t *testing.T) {
+	app := New()
+	app.SetBodyLimit(10)
+	app.POST("/", func(c *Context) error {
+		_, err := c.Body()
+		return err
+	})
+
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, httptest.NewRequest("POST", "/", strings.NewReader(strings.Repeat("x", 11))))
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("oversized body: status = %d, want 413", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, httptest.NewRequest("POST", "/", strings.NewReader("small")))
+	if rec.Code != http.StatusOK {
+		t.Errorf("small body: status = %d, want 200", rec.Code)
+	}
+
+	if New().bodyLimit != DefaultBodyLimit {
+		t.Errorf("default body limit = %d, want %d", New().bodyLimit, DefaultBodyLimit)
+	}
+}
+
+func TestContext_BindWithLimit(t *testing.T) {
+	var dest map[string]string
+
+	req := httptest.NewRequest("POST", "/", strings.NewReader(`{"name":"`+strings.Repeat("x", 100)+`"}`))
+	req.ContentLength = -1 // force the reader limit, not the header check
+	ctx := acquireContext(httptest.NewRecorder(), req, nil)
+	if err := ctx.BindWithLimit(&dest, 20); err != ErrBodyTooLarge {
+		t.Errorf("oversized JSON: got %v, want ErrBodyTooLarge", err)
+	}
+	releaseContext(ctx)
+
+	req = httptest.NewRequest("POST", "/", strings.NewReader(`{"name":"ok"}`))
+	ctx = acquireContext(httptest.NewRecorder(), req, nil)
+	defer releaseContext(ctx)
+	if err := ctx.BindWithLimit(&dest, 100); err != nil || dest["name"] != "ok" {
+		t.Errorf("small JSON: err=%v dest=%v", err, dest)
+	}
+}

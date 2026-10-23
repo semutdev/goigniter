@@ -18,7 +18,9 @@ func main() {
 
 	// Initialize session
 	session.Init(session.Config{
-		Secret:   "your-secret-key-change-this",
+		// Demo only: a random key per run. In production load a fixed
+		// 32+ byte key from the environment (e.g. APP_KEY).
+		Secret:   session.MustGenerateKeyHex(32),
 		MaxAge:   86400,
 		HttpOnly: true,
 	})

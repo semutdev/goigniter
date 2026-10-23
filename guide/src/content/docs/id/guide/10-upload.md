@@ -51,6 +51,10 @@ libraries.NewUpload(c.Request(), "archive", "./uploads", "archives")
 // archives: zip, rar, tar, gz
 ```
 
+:::caution
+File yang di-upload ke `public/` disajikan dari domain aplikasi Anda sendiri. Karena itu file yang dieksekusi browser (HTML, SVG, JavaScript) selalu ditolak, meskipun diizinkan secara eksplisit: file seperti itu bisa menjalankan skrip atas nama user yang sedang login (stored XSS). Upload tanpa daftar ekstensi yang diizinkan juga ditolak. Gunakan nama file acak agar file upload tidak bisa ditebak.
+:::
+
 ## Validasi
 
 Uploader memvalidasi:

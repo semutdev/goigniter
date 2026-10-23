@@ -53,6 +53,10 @@ libraries.NewUpload(c.Request(), "archive", "./uploads", "archives")
 // archives: zip, rar, tar, gz
 ```
 
+:::caution
+Files uploaded to `public/` are served from your app's own domain. Files that browsers execute (HTML, SVG, JavaScript) are therefore always rejected, even if you allow them explicitly: they could run scripts as the logged-in user (stored XSS). An upload without an explicit list of allowed extensions is rejected too. Use random file names so uploads cannot be guessed.
+:::
+
 ## Validation
 
 The uploader validates:

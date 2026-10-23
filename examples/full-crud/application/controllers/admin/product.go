@@ -93,7 +93,8 @@ func (p *Product) Data() {
 	if length <= 0 {
 		length = 10
 	}
-	if orderDir == "" {
+	// Whitelist the sort direction: it is written into the SQL text.
+	if orderDir != "desc" {
 		orderDir = "asc"
 	}
 

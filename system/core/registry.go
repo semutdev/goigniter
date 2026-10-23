@@ -131,6 +131,11 @@ func resolveRoutePath(basePath, methodName string, customRoutes map[string]strin
 	return "/" + basePath + "/" + strings.ToLower(methodName)
 }
 
+// mutatingVerbs are method-name prefixes for actions that change state.
+// Such actions default to POST only, so they cannot be triggered through
+// a plain link or <img> tag (GET requests are not CSRF-checked).
+var mutatingVerbs = []string{"Store", "Save", "Insert", "Update", "Delete", "Destroy", "Remove"}
+
 // resolveHTTPMethods returns allowed HTTP methods for a controller method
 func resolveHTTPMethods(methodName string, allowedMethods map[string][]string) []string {
 	if allowedMethods != nil {
@@ -139,7 +144,26 @@ func resolveHTTPMethods(methodName string, allowedMethods map[string][]string) [
 		}
 	}
 
+	if isMutatingMethod(methodName) {
+		return []string{"POST"}
+	}
+
 	return []string{"GET", "POST"}
+}
+
+// isMutatingMethod reports whether methodName is a mutating verb, either
+// exactly ("Delete") or followed by a new word ("DeleteAll", not "Deleted").
+func isMutatingMethod(methodName string) bool {
+	for _, verb := range mutatingVerbs {
+		if !strings.HasPrefix(methodName, verb) {
+			continue
+		}
+		rest := methodName[len(verb):]
+		if rest == "" || unicode.IsUpper(rune(rest[0])) {
+			return true
+		}
+	}
+	return false
 }
 
 func resolveRoute(basePath, methodName string, customRoutes map[string]string) (httpMethod, routePath string) {

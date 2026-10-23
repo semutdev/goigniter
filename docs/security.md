@@ -11,7 +11,9 @@ This document outlines the security features and best practices when using GoIgn
 5. [File Upload Security](#file-upload-security)
 6. [CORS Configuration](#cors-configuration)
 7. [Error Handling in Production](#error-handling-in-production)
-8. [Request Body Limits](#request-body-limits)
+8. [Query Builder (SQL Injection)](#query-builder-sql-injection)
+9. [Server Timeouts](#server-timeouts)
+10. [Request Body Limits](#request-body-limits)
 
 ---
 
@@ -165,6 +167,16 @@ app.Use(middleware.RateLimitWithConfig(middleware.RateLimitConfig{
 }))
 ```
 
+### Client IP Behind a Reverse Proxy
+
+`c.IP()` (the default rate-limit key) returns the TCP peer address. `X-Forwarded-For` and `X-Real-IP` are ignored unless the peer is a trusted proxy, because any client can spoof those headers to get a fresh rate-limit bucket on every request. When running behind Nginx, Caddy or a load balancer, register it:
+
+```go
+app.SetTrustedProxies("127.0.0.1", "10.0.0.0/8")
+```
+
+`c.IP()` then walks `X-Forwarded-For` from right to left and returns the first address that is not a trusted proxy.
+
 ### Different Limits for Different Routes
 
 ```go
@@ -195,7 +207,7 @@ import (
 func main() {
     // Initialize session with secret key
     session.Init(session.Config{
-        Secret:      "your-secret-key-at-least-32-characters-long",
+        Secret:      os.Getenv("APP_KEY"), // required, >= 32 bytes (panics otherwise)
         CookieName:  "goigniter_session",
         MaxAge:      86400, // 24 hours
         Secure:      true,  // Set true in production (HTTPS)
@@ -227,7 +239,7 @@ func main() {
     encryptKey := session.MustGenerateKey(32)
     
     session.Init(session.Config{
-        Secret:      "your-secret-key-at-least-32-characters-long",
+        Secret:      os.Getenv("APP_KEY"), // required, >= 32 bytes (panics otherwise)
         Encrypt:     true,
         EncryptKey:  encryptKey,
         Secure:      true,  // HTTPS only
@@ -290,12 +302,15 @@ func handleUpload(c *core.Context) error {
 
 ### Security Features
 
-1. **Dangerous extension blocking** - PHP, EXE, BAT, SH, etc. are blocked
-2. **Double extension detection** - `file.php.jpg` is blocked
-3. **Null byte injection prevention** - `file.php%00.jpg` is blocked
-4. **Path traversal prevention** - `../` in filename is blocked
-5. **MIME type validation** - Extension must match content type
-6. **Magic byte validation** - Actual file content is checked
+1. **Mandatory allowlist** - `AllowedTypes` is required; uploads fail with `ErrNoAllowedTypes` when it is empty
+2. **Dangerous extension blocking** - PHP, EXE, BAT, SH, etc. are blocked, and so are files browsers execute (HTML, SVG, JS) to prevent stored XSS
+3. **Double extension detection** - `file.php.jpg` is blocked
+4. **Null byte injection prevention** - `file.php%00.jpg` is blocked
+5. **Path traversal prevention** - `../` in filename is blocked
+6. **MIME type validation** - Extension must match content type
+7. **Magic byte validation** - Actual file content is checked
+8. **Unguessable random names** - `FileName: "random"` uses `crypto/rand`
+9. **Image size limit** - `ImageProcessor` rejects images above `MaxPixels` (default 50 MP) before decoding, preventing decompression bombs
 
 ### Additional Recommendations
 
@@ -338,13 +353,20 @@ app.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 
 ## Error Handling in Production
 
-Never expose internal error details to users.
+Never expose internal error details to users. GoIgniter hides them by default:
+
+- An `error` returned by a handler is logged server-side and the client only gets `500 Internal Server Error` (or `413` for an oversized body). Call `app.SetDebug(true)` in development to send the error text instead.
+- `Recovery()` responds with `ProductionMessage` and never includes the panic value unless `ShowErrorDetails: true` is set.
+
+```go
+app.SetDebug(os.Getenv("APP_ENV") == "local")
+```
 
 ### Secure Recovery Configuration
 
 ```go
 app.Use(middleware.RecoveryWithConfig(middleware.RecoveryConfig{
-    HideErrorDetails:   true,
+    ShowErrorDetails:   false, // default; set true only in development
     ProductionMessage:  "Something went wrong. Please try again later.",
     DisablePrintStack:  false, // Log stack internally, don't show to user
     LogFunc: func(c *core.Context, err any, stack []byte) {
@@ -357,9 +379,61 @@ app.Use(middleware.RecoveryWithConfig(middleware.RecoveryConfig{
 
 ---
 
+## Query Builder (SQL Injection)
+
+Values passed to `Where`, `WhereIn`, `Insert` and `Update` are always sent as `?` parameters. Table names, column names, operators and sort directions cannot be parameters, so the query builder validates them and returns an error instead of running the query:
+
+- Tables/columns must be names: `id`, `users.name`, `users.*` or `users.name AS alias` (`ErrInvalidIdentifier`)
+- `Where` operators: `=`, `!=`, `<>`, `<`, `>`, `<=`, `>=`, `LIKE`, `NOT LIKE` (`ErrInvalidOperator`)
+- `OrderBy` direction: `ASC` or `DESC` (`ErrInvalidDirection`)
+- `Update()` / `Delete()` without `Where()` fail with `ErrNoWhere`; use `WhereRaw("1 = 1")` to affect all rows on purpose
+
+Still map user input to a whitelist:
+
+```go
+columns := map[string]string{"0": "id", "1": "name", "2": "price"}
+orderCol := columns[c.Query("sort")]
+if orderCol == "" {
+    orderCol = "id"
+}
+orderDir := "asc"
+if c.Query("dir") == "desc" {
+    orderDir = "desc"
+}
+database.Table("products").OrderBy(orderCol, orderDir).Get(&products)
+```
+
+`SelectRaw`, `WhereRaw` and `Having` are not validated: never build their SQL text from user input, pass values as `?` arguments.
+
+---
+
+## Server Timeouts
+
+`app.Run(addr)` starts the server with read/write/idle timeouts (header 10s, read 60s, write 120s, idle 120s) so slow clients cannot hold connections open forever (Slowloris). To change them, pass your own server:
+
+```go
+app.RunServer(&http.Server{
+    Addr:              ":8080",
+    ReadHeaderTimeout: 5 * time.Second,
+    ReadTimeout:       5 * time.Minute, // large uploads
+    WriteTimeout:      5 * time.Minute,
+    IdleTimeout:       120 * time.Second,
+})
+```
+
+---
+
 ## Request Body Limits
 
 Prevent memory exhaustion attacks by limiting request body size.
+
+Every request body is capped at `core.DefaultBodyLimit` (32 MB). Reading past it fails, and a handler that returns that error gets a `413` response. Change the global cap with:
+
+```go
+app.SetBodyLimit(10 << 20) // 10 MB; <= 0 removes the limit
+```
+
+Use `BindWithLimit` / `BodyWithLimit` for a tighter per-route limit:
 
 ### Usage
 
@@ -418,7 +492,7 @@ func main() {
     
     // Recovery (hide details in production)
     app.Use(middleware.RecoveryWithConfig(middleware.RecoveryConfig{
-        HideErrorDetails:  os.Getenv("APP_ENV") == "production",
+        ShowErrorDetails:  os.Getenv("APP_ENV") == "local",
         ProductionMessage: "Internal Server Error",
     }))
     

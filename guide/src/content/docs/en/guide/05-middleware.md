@@ -45,7 +45,7 @@ func main() {
     app.Use(middleware.CORS())
 
     // Rate limit per IP
-    app.Use(middleware.RateLimit())
+    app.Use(middleware.RateLimit(100, time.Minute))
 
     app.Run(":8080")
 }
@@ -93,8 +93,16 @@ app.Use(middleware.CORS())
 Limits requests per IP address:
 
 ```go
-app.Use(middleware.RateLimit())
+app.Use(middleware.RateLimit(100, time.Minute)) // 100 requests per minute per IP
 ```
+
+:::caution[Behind a reverse proxy?]
+The client IP comes from `c.IP()`, which uses the TCP peer address by default. `X-Forwarded-For` / `X-Real-IP` are **ignored** unless the request comes from a proxy you registered, because anyone can spoof those headers to dodge the rate limit. If the app runs behind Nginx, Caddy or a load balancer:
+
+```go
+app.SetTrustedProxies("127.0.0.1", "10.0.0.0/8")
+```
+:::
 
 ## Global vs Group Middleware
 
