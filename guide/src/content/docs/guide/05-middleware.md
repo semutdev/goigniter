@@ -98,8 +98,16 @@ app.Use(middleware.CORS())
 Membatasi jumlah request per IP:
 
 ```go
-app.Use(middleware.RateLimit())
+app.Use(middleware.RateLimit(100, time.Minute)) // 100 request per menit per IP
 ```
+
+:::caution[Di belakang reverse proxy?]
+IP client diambil dari `c.IP()`, yang secara default memakai alamat koneksi TCP. Header `X-Forwarded-For` / `X-Real-IP` **diabaikan** kecuali request datang dari proxy yang Anda daftarkan, karena header itu bisa dipalsukan siapa saja untuk lolos dari rate limit. Jika aplikasi berjalan di belakang Nginx/Caddy/load balancer:
+
+```go
+app.SetTrustedProxies("127.0.0.1", "10.0.0.0/8")
+```
+:::
 
 ## Global vs Group Middleware
 

@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"fmt"
+	"strings"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -198,4 +200,52 @@ func containsSubstring(s, sub string) bool {
 		}
 	}
 	return false
+}
+func TestRateLimitIgnoresSpoofedForwardedFor(t *testing.T) {
+	app := core.New()
+	app.Use(RateLimit(3, 0))
+	app.POST("/login", func(c *core.Context) error {
+		return c.String(200, "ok")
+	})
+
+	allowed := 0
+	for i := 0; i < 20; i++ {
+		req := httptest.NewRequest(http.MethodPost, "/login", nil)
+		// Same client, new source port and a fresh fake XFF on every request.
+		req.RemoteAddr = fmt.Sprintf("203.0.113.5:%d", 40000+i)
+		req.Header.Set("X-Forwarded-For", fmt.Sprintf("10.0.0.%d", i))
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, req)
+		if w.Code == http.StatusOK {
+			allowed++
+		}
+	}
+
+	if allowed != 3 {
+		t.Errorf("allowed %d requests, want 3 (limit bypassed via XFF or source port)", allowed)
+	}
+}
+
+func TestRecoveryHidesDetailsByDefault(t *testing.T) {
+	for _, mw := range []core.Middleware{Recovery(), RecoveryWithConfig(RecoveryConfig{DisablePrintStack: true})} {
+		app := core.New()
+		app.Use(mw)
+		app.GET("/", func(c *core.Context) error {
+			panic("sensitive error with password=secret123")
+		})
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		if strings.Contains(w.Body.String(), "secret123") {
+			t.Errorf("panic details leaked by default: %q", w.Body.String())
+		}
+	}
+
+	app := core.New()
+	app.Use(RecoveryWithConfig(RecoveryConfig{ShowErrorDetails: true, DisablePrintStack: true}))
+	app.GET("/", func(c *core.Context) error { panic("visible") })
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if !strings.Contains(w.Body.String(), "visible") {
+		t.Errorf("ShowErrorDetails should show panic, got %q", w.Body.String())
+	}
 }

@@ -18,6 +18,7 @@ type Builder struct {
 	groupByVal  []string
 	havingVal   string
 	havingArgs  []any
+	err         error
 }
 
 type whereClause struct {
@@ -44,16 +45,34 @@ type joinClause struct {
 
 // newBuilder creates a new query builder.
 func newBuilder(db *DB, table string) *Builder {
-	return &Builder{
+	b := &Builder{
 		db:      db,
 		table:   table,
 		columns: []string{"*"},
 	}
+	if !isSelectable(table) || table == "*" {
+		b.fail(fmt.Errorf("%w: table %q", ErrInvalidIdentifier, table))
+	}
+	return b
 }
 
 // Select specifies which columns to select.
+// Each column must be "*", a name ("id", "users.name", "users.*") or an
+// aliased name ("users.name AS user_name"). Use SelectRaw for expressions.
 func (b *Builder) Select(columns ...string) *Builder {
+	for _, col := range columns {
+		if !isSelectable(col) {
+			b.fail(fmt.Errorf("%w: column %q (use SelectRaw for expressions)", ErrInvalidIdentifier, col))
+		}
+	}
 	b.columns = columns
+	return b
+}
+
+// SelectRaw sets a raw SELECT expression, e.g. "COUNT(*) AS total".
+// The expression is not validated: never build it from user input.
+func (b *Builder) SelectRaw(expr string) *Builder {
+	b.columns = []string{expr}
 	return b
 }
 
@@ -76,23 +95,44 @@ func (b *Builder) addWhere(boolean string, args ...any) {
 	switch len(args) {
 	case 2:
 		// Where("column", value) -> column = value
-		w.column = args[0].(string)
 		w.operator = "="
 		w.value = args[1]
 	case 3:
 		// Where("column", ">", value) -> column > value
-		w.column = args[0].(string)
-		w.operator = args[1].(string)
+		op, ok := args[1].(string)
+		if !ok {
+			b.fail(fmt.Errorf("%w: operator must be a string", ErrInvalidOperator))
+			return
+		}
+		norm, err := normalizeOperator(op, whereOperators)
+		if err != nil {
+			b.fail(err)
+			return
+		}
+		w.operator = norm
 		w.value = args[2]
 	default:
+		b.fail(fmt.Errorf("database: Where expects 2 or 3 arguments, got %d", len(args)))
 		return
 	}
+
+	column, ok := args[0].(string)
+	if !ok {
+		b.fail(fmt.Errorf("%w: column must be a string", ErrInvalidIdentifier))
+		return
+	}
+	if err := checkIdentifier("column", column); err != nil {
+		b.fail(err)
+		return
+	}
+	w.column = column
 
 	b.wheres = append(b.wheres, w)
 }
 
 // WhereIn adds a WHERE IN clause.
 func (b *Builder) WhereIn(column string, values any) *Builder {
+	b.fail(checkIdentifier("column", column))
 	b.wheres = append(b.wheres, whereClause{
 		column:   column,
 		operator: "IN",
@@ -104,6 +144,7 @@ func (b *Builder) WhereIn(column string, values any) *Builder {
 
 // WhereNotIn adds a WHERE NOT IN clause.
 func (b *Builder) WhereNotIn(column string, values any) *Builder {
+	b.fail(checkIdentifier("column", column))
 	b.wheres = append(b.wheres, whereClause{
 		column:   column,
 		operator: "NOT IN",
@@ -115,6 +156,7 @@ func (b *Builder) WhereNotIn(column string, values any) *Builder {
 
 // WhereNull adds a WHERE IS NULL clause.
 func (b *Builder) WhereNull(column string) *Builder {
+	b.fail(checkIdentifier("column", column))
 	b.wheres = append(b.wheres, whereClause{
 		column:   column,
 		operator: "IS NULL",
@@ -125,6 +167,7 @@ func (b *Builder) WhereNull(column string) *Builder {
 
 // WhereNotNull adds a WHERE IS NOT NULL clause.
 func (b *Builder) WhereNotNull(column string) *Builder {
+	b.fail(checkIdentifier("column", column))
 	b.wheres = append(b.wheres, whereClause{
 		column:   column,
 		operator: "IS NOT NULL",
@@ -133,7 +176,8 @@ func (b *Builder) WhereNotNull(column string) *Builder {
 	return b
 }
 
-// WhereRaw adds a raw WHERE clause.
+// WhereRaw adds a raw WHERE clause. Pass values as ? arguments; the SQL
+// text itself is not validated, so never build it from user input.
 func (b *Builder) WhereRaw(sql string, args ...any) *Builder {
 	b.wheres = append(b.wheres, whereClause{
 		isRaw:   true,
@@ -144,11 +188,21 @@ func (b *Builder) WhereRaw(sql string, args ...any) *Builder {
 	return b
 }
 
-// OrderBy adds an ORDER BY clause.
+// OrderBy adds an ORDER BY clause. Direction must be "ASC" or "DESC"
+// (case-insensitive); an empty direction means ASC.
 func (b *Builder) OrderBy(column, direction string) *Builder {
+	b.fail(checkIdentifier("column", column))
+	dir := strings.ToUpper(strings.TrimSpace(direction))
+	if dir == "" {
+		dir = "ASC"
+	}
+	if dir != "ASC" && dir != "DESC" {
+		b.fail(fmt.Errorf("%w: %q", ErrInvalidDirection, direction))
+		dir = "ASC"
+	}
 	b.orders = append(b.orders, orderClause{
 		column:    column,
-		direction: strings.ToUpper(direction),
+		direction: dir,
 	})
 	return b
 }
@@ -167,11 +221,15 @@ func (b *Builder) Offset(offset int) *Builder {
 
 // GroupBy sets the GROUP BY clause.
 func (b *Builder) GroupBy(columns ...string) *Builder {
+	for _, col := range columns {
+		b.fail(checkIdentifier("column", col))
+	}
 	b.groupByVal = columns
 	return b
 }
 
-// Having sets the HAVING clause.
+// Having sets the HAVING clause. Like WhereRaw, the SQL text is not
+// validated: pass values as ? arguments.
 func (b *Builder) Having(sql string, args ...any) *Builder {
 	b.havingVal = sql
 	b.havingArgs = args
@@ -180,35 +238,32 @@ func (b *Builder) Having(sql string, args ...any) *Builder {
 
 // Join adds an INNER JOIN clause.
 func (b *Builder) Join(table, col1, operator, col2 string) *Builder {
-	b.joins = append(b.joins, joinClause{
-		joinType: "INNER",
-		table:    table,
-		col1:     col1,
-		operator: operator,
-		col2:     col2,
-	})
-	return b
+	return b.addJoin("INNER", table, col1, operator, col2)
 }
 
 // LeftJoin adds a LEFT JOIN clause.
 func (b *Builder) LeftJoin(table, col1, operator, col2 string) *Builder {
-	b.joins = append(b.joins, joinClause{
-		joinType: "LEFT",
-		table:    table,
-		col1:     col1,
-		operator: operator,
-		col2:     col2,
-	})
-	return b
+	return b.addJoin("LEFT", table, col1, operator, col2)
 }
 
 // RightJoin adds a RIGHT JOIN clause.
 func (b *Builder) RightJoin(table, col1, operator, col2 string) *Builder {
+	return b.addJoin("RIGHT", table, col1, operator, col2)
+}
+
+func (b *Builder) addJoin(joinType, table, col1, operator, col2 string) *Builder {
+	if !isSelectable(table) || table == "*" {
+		b.fail(fmt.Errorf("%w: table %q", ErrInvalidIdentifier, table))
+	}
+	b.fail(checkIdentifier("column", col1))
+	b.fail(checkIdentifier("column", col2))
+	op, err := normalizeOperator(operator, joinOperators)
+	b.fail(err)
 	b.joins = append(b.joins, joinClause{
-		joinType: "RIGHT",
+		joinType: joinType,
 		table:    table,
 		col1:     col1,
-		operator: operator,
+		operator: op,
 		col2:     col2,
 	})
 	return b
@@ -342,6 +397,9 @@ func (b *Builder) buildInClause(value any) (string, []any) {
 
 // Get executes the query and scans results into dest.
 func (b *Builder) Get(dest any) error {
+	if b.err != nil {
+		return b.err
+	}
 	query, args := b.buildSelect()
 	rows, err := b.db.execer().Query(query, args...)
 	if err != nil {
@@ -355,6 +413,9 @@ func (b *Builder) Get(dest any) error {
 
 // GetMap executes the query and returns results as []map[string]any.
 func (b *Builder) GetMap() ([]map[string]any, error) {
+	if b.err != nil {
+		return nil, b.err
+	}
 	query, args := b.buildSelect()
 	rows, err := b.db.execer().Query(query, args...)
 	if err != nil {
@@ -368,6 +429,9 @@ func (b *Builder) GetMap() ([]map[string]any, error) {
 
 // First gets the first result into a single struct.
 func (b *Builder) First(dest any) error {
+	if b.err != nil {
+		return b.err
+	}
 	query, args := b.buildSelect()
 	// Add LIMIT 1 if not already set
 	if b.limitVal == 0 {
@@ -398,6 +462,9 @@ func (b *Builder) FirstMap() (map[string]any, error) {
 
 // Count returns the count of rows.
 func (b *Builder) Count() (int64, error) {
+	if b.err != nil {
+		return 0, b.err
+	}
 	// Save original columns
 	originalColumns := b.columns
 	b.columns = []string{"COUNT(*) as count"}
@@ -416,75 +483,58 @@ func (b *Builder) Count() (int64, error) {
 
 // Sum returns the sum of a column.
 func (b *Builder) Sum(column string) (float64, error) {
-	originalColumns := b.columns
-	b.columns = []string{fmt.Sprintf("COALESCE(SUM(%s), 0) as sum", column)}
-	query, args := b.buildSelect()
-	b.columns = originalColumns
-
-	var sum float64
-	err := b.db.execer().QueryRow(query, args...).Scan(&sum)
-	if err != nil {
-		b.db.lastError = err
-		return 0, err
-	}
-	return sum, nil
+	return b.aggregate("COALESCE(SUM(%s), 0) as sum", column)
 }
 
 // Avg returns the average of a column.
 func (b *Builder) Avg(column string) (float64, error) {
-	originalColumns := b.columns
-	b.columns = []string{fmt.Sprintf("COALESCE(AVG(%s), 0) as avg", column)}
-	query, args := b.buildSelect()
-	b.columns = originalColumns
-
-	var avg float64
-	err := b.db.execer().QueryRow(query, args...).Scan(&avg)
-	if err != nil {
-		b.db.lastError = err
-		return 0, err
-	}
-	return avg, nil
+	return b.aggregate("COALESCE(AVG(%s), 0) as avg", column)
 }
 
 // Min returns the minimum value of a column.
 func (b *Builder) Min(column string) (float64, error) {
-	originalColumns := b.columns
-	b.columns = []string{fmt.Sprintf("MIN(%s) as min", column)}
-	query, args := b.buildSelect()
-	b.columns = originalColumns
-
-	var min float64
-	err := b.db.execer().QueryRow(query, args...).Scan(&min)
-	if err != nil {
-		b.db.lastError = err
-		return 0, err
-	}
-	return min, nil
+	return b.aggregate("MIN(%s) as min", column)
 }
 
 // Max returns the maximum value of a column.
 func (b *Builder) Max(column string) (float64, error) {
+	return b.aggregate("MAX(%s) as max", column)
+}
+
+// aggregate runs a single-value aggregate; format receives the column name.
+func (b *Builder) aggregate(format, column string) (float64, error) {
+	b.fail(checkIdentifier("column", column))
+	if b.err != nil {
+		return 0, b.err
+	}
 	originalColumns := b.columns
-	b.columns = []string{fmt.Sprintf("MAX(%s) as max", column)}
+	b.columns = []string{fmt.Sprintf(format, column)}
 	query, args := b.buildSelect()
 	b.columns = originalColumns
 
-	var max float64
-	err := b.db.execer().QueryRow(query, args...).Scan(&max)
+	var value float64
+	err := b.db.execer().QueryRow(query, args...).Scan(&value)
 	if err != nil {
 		b.db.lastError = err
 		return 0, err
 	}
-	return max, nil
+	return value, nil
 }
 
-// Insert inserts a new row.
-func (b *Builder) Insert(data map[string]any) error {
+// buildInsert builds an INSERT query, validating the column names.
+func (b *Builder) buildInsert(data map[string]any) (string, []any, error) {
+	if b.err != nil {
+		return "", nil, b.err
+	}
+
 	var columns []string
 	var placeholders []string
 	var args []any
 
 	for col, val := range data {
+		if err := checkIdentifier("column", col); err != nil {
+			return "", nil, err
+		}
 		columns = append(columns, col)
 		placeholders = append(placeholders, "?")
 		args = append(args, val)
@@ -494,8 +544,17 @@ func (b *Builder) Insert(data map[string]any) error {
 		b.table,
 		strings.Join(columns, ", "),
 		strings.Join(placeholders, ", "))
+	return query, args, nil
+}
 
-	_, err := b.db.execer().Exec(query, args...)
+// Insert inserts a new row.
+func (b *Builder) Insert(data map[string]any) error {
+	query, args, err := b.buildInsert(data)
+	if err != nil {
+		return err
+	}
+
+	_, err = b.db.execer().Exec(query, args...)
 	if err != nil {
 		b.db.lastError = err
 	}
@@ -504,20 +563,10 @@ func (b *Builder) Insert(data map[string]any) error {
 
 // InsertGetId inserts a new row and returns the last insert ID.
 func (b *Builder) InsertGetId(data map[string]any) (int64, error) {
-	var columns []string
-	var placeholders []string
-	var args []any
-
-	for col, val := range data {
-		columns = append(columns, col)
-		placeholders = append(placeholders, "?")
-		args = append(args, val)
+	query, args, err := b.buildInsert(data)
+	if err != nil {
+		return 0, err
 	}
-
-	query := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
-		b.table,
-		strings.Join(columns, ", "),
-		strings.Join(placeholders, ", "))
 
 	result, err := b.db.execer().Exec(query, args...)
 	if err != nil {
@@ -528,23 +577,32 @@ func (b *Builder) InsertGetId(data map[string]any) (int64, error) {
 	return result.LastInsertId()
 }
 
-// Update updates rows.
+// Update updates rows. It refuses to run without a WHERE clause
+// (ErrNoWhere) so a missing condition cannot overwrite the whole table.
 func (b *Builder) Update(data map[string]any) error {
+	if b.err != nil {
+		return b.err
+	}
+	if len(b.wheres) == 0 {
+		return ErrNoWhere
+	}
+
 	var setParts []string
 	var args []any
 
 	for col, val := range data {
+		if err := checkIdentifier("column", col); err != nil {
+			return err
+		}
 		setParts = append(setParts, fmt.Sprintf("%s = ?", col))
 		args = append(args, val)
 	}
 
 	query := fmt.Sprintf("UPDATE %s SET %s", b.table, strings.Join(setParts, ", "))
 
-	if len(b.wheres) > 0 {
-		whereSQL, whereArgs := b.buildWheres()
-		query += " WHERE " + whereSQL
-		args = append(args, whereArgs...)
-	}
+	whereSQL, whereArgs := b.buildWheres()
+	query += " WHERE " + whereSQL
+	args = append(args, whereArgs...)
 
 	_, err := b.db.execer().Exec(query, args...)
 	if err != nil {
@@ -553,16 +611,19 @@ func (b *Builder) Update(data map[string]any) error {
 	return err
 }
 
-// Delete deletes rows.
+// Delete deletes rows. It refuses to run without a WHERE clause
+// (ErrNoWhere) so a missing condition cannot empty the whole table.
 func (b *Builder) Delete() error {
-	query := fmt.Sprintf("DELETE FROM %s", b.table)
-	var args []any
-
-	if len(b.wheres) > 0 {
-		whereSQL, whereArgs := b.buildWheres()
-		query += " WHERE " + whereSQL
-		args = whereArgs
+	if b.err != nil {
+		return b.err
 	}
+	if len(b.wheres) == 0 {
+		return ErrNoWhere
+	}
+
+	query := fmt.Sprintf("DELETE FROM %s", b.table)
+	whereSQL, args := b.buildWheres()
+	query += " WHERE " + whereSQL
 
 	_, err := b.db.execer().Exec(query, args...)
 	if err != nil {
@@ -572,7 +633,11 @@ func (b *Builder) Delete() error {
 }
 
 // ToSQL returns the SQL query string (for debugging).
+// It returns an empty string if the query is invalid; see Err.
 func (b *Builder) ToSQL() string {
+	if b.err != nil {
+		return ""
+	}
 	query, _ := b.buildSelect()
 	return query
 }

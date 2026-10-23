@@ -95,3 +95,46 @@ func TestAutoRoute_Comprehensive(t *testing.T) {
 		})
 	}
 }
+
+type PostController struct {
+	Controller
+}
+
+func (ctrl *PostController) Show(c *Context) error      { return c.String(http.StatusOK, "show") }
+func (ctrl *PostController) Delete(c *Context) error    { return c.String(http.StatusOK, "delete") }
+func (ctrl *PostController) DeleteAll(c *Context) error { return c.String(http.StatusOK, "delete all") }
+func (ctrl *PostController) Updated(c *Context) error   { return c.String(http.StatusOK, "updated") }
+func (ctrl *PostController) Remove(c *Context) error    { return c.String(http.StatusOK, "remove") }
+
+func (ctrl *PostController) AllowedMethods() map[string][]string {
+	return map[string][]string{"Remove": {"GET", "POST"}}
+}
+
+func TestAutoRoute_MutatingMethodsArePostOnly(t *testing.T) {
+	ResetRegistry()
+	app := New()
+	app.Register(&PostController{})
+	app.AutoRoute()
+
+	tests := []struct {
+		method, path string
+		want         int
+	}{
+		{"GET", "/post/show", http.StatusOK},
+		{"POST", "/post/show", http.StatusOK},
+		{"GET", "/post/delete", http.StatusNotFound},
+		{"POST", "/post/delete", http.StatusOK},
+		{"GET", "/post/delete_all", http.StatusNotFound},
+		{"POST", "/post/delete_all", http.StatusOK},
+		{"GET", "/post/updated", http.StatusOK}, // "Updated" is not the verb "Update"
+		{"GET", "/post/remove", http.StatusOK},  // explicit AllowedMethods wins
+	}
+
+	for _, tt := range tests {
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+		if rec.Code != tt.want {
+			t.Errorf("%s %s: got %d, want %d", tt.method, tt.path, rec.Code, tt.want)
+		}
+	}
+}

@@ -255,21 +255,51 @@ func TestContext_RequestInfo(t *testing.T) {
 		t.Errorf("Expected /users/create, got %s", ctx.Path())
 	}
 
-	if ctx.IP() != "192.168.1.1:12345" {
-		t.Errorf("Expected 192.168.1.1:12345, got %s", ctx.IP())
+	if ctx.IP() != "192.168.1.1" {
+		t.Errorf("Expected 192.168.1.1, got %s", ctx.IP())
 	}
 }
 
 func TestContext_IP_XForwardedFor(t *testing.T) {
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", "/", nil)
-	req.Header.Set("X-Forwarded-For", "10.0.0.1")
-	req.RemoteAddr = "192.168.1.1:12345"
-	ctx := acquireContext(rec, req, nil)
-	defer releaseContext(ctx)
+	app := New()
+	if err := app.SetTrustedProxies("192.168.1.1", "10.10.0.0/16"); err != nil {
+		t.Fatal(err)
+	}
 
-	if ctx.IP() != "10.0.0.1" {
-		t.Errorf("Expected 10.0.0.1 from X-Forwarded-For, got %s", ctx.IP())
+	tests := []struct {
+		name, remote, xff, xri, want string
+		app                          *Application
+	}{
+		{"untrusted peer ignores XFF", "203.0.113.9:5000", "10.0.0.1", "", "203.0.113.9", app},
+		{"no app ignores XFF", "203.0.113.9:5000", "10.0.0.1", "", "203.0.113.9", nil},
+		{"untrusted peer ignores X-Real-IP", "203.0.113.9:5000", "", "10.0.0.1", "203.0.113.9", app},
+		{"trusted peer uses XFF", "192.168.1.1:12345", "10.0.0.1", "", "10.0.0.1", app},
+		{"rightmost untrusted wins", "192.168.1.1:12345", "6.6.6.6, 198.51.100.7, 10.10.3.4", "", "198.51.100.7", app},
+		{"trusted peer uses X-Real-IP", "192.168.1.1:12345", "", "198.51.100.7", "198.51.100.7", app},
+		{"garbage XFF falls back to peer", "192.168.1.1:12345", "not-an-ip", "", "192.168.1.1", app},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/", nil)
+			req.RemoteAddr = tt.remote
+			if tt.xff != "" {
+				req.Header.Set("X-Forwarded-For", tt.xff)
+			}
+			if tt.xri != "" {
+				req.Header.Set("X-Real-IP", tt.xri)
+			}
+			ctx := acquireContext(httptest.NewRecorder(), req, tt.app)
+			defer releaseContext(ctx)
+
+			if got := ctx.IP(); got != tt.want {
+				t.Errorf("IP() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+
+	if err := app.SetTrustedProxies("not-a-cidr/99"); err == nil {
+		t.Error("SetTrustedProxies accepted an invalid CIDR")
 	}
 }
 

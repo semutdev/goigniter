@@ -40,7 +40,15 @@ type ImageConfig struct {
 	ThumbnailPrefix string
 	ThumbnailWidth  int
 	ThumbnailHeight int
+
+	// MaxPixels limits width*height of the source image (default
+	// DefaultMaxPixels). Decoding allocates ~4 bytes per pixel, so a small
+	// file declaring huge dimensions could otherwise exhaust memory.
+	MaxPixels int
 }
+
+// DefaultMaxPixels is the default ImageConfig.MaxPixels (about 50 megapixels).
+const DefaultMaxPixels = 50_000_000
 
 // ImageProcessor handles image manipulation
 type ImageProcessor struct {
@@ -53,6 +61,7 @@ var (
 	ErrInvalidImage     = errors.New("invalid image file")
 	ErrUnsupportedType  = errors.New("unsupported image type")
 	ErrProcessFailed    = errors.New("failed to process image")
+	ErrImageTooLarge    = errors.New("image dimensions exceed the allowed maximum")
 )
 
 // NewImageProcessor creates a new image processor
@@ -63,6 +72,9 @@ func NewImageProcessor(config ImageConfig) *ImageProcessor {
 	if config.ThumbnailPrefix == "" {
 		config.ThumbnailPrefix = "thumb_"
 	}
+	if config.MaxPixels <= 0 {
+		config.MaxPixels = DefaultMaxPixels
+	}
 	return &ImageProcessor{
 		config: config,
 		errors: make([]string, 0),
@@ -71,17 +83,10 @@ func NewImageProcessor(config ImageConfig) *ImageProcessor {
 
 // Resize resizes an image
 func (ip *ImageProcessor) Resize() error {
-	// Open source image
-	srcFile, err := os.Open(ip.config.Source)
+	// Open and decode source image
+	img, format, err := decodeImageFile(ip.config.Source, ip.config.MaxPixels)
 	if err != nil {
-		return ErrInvalidImage
-	}
-	defer srcFile.Close()
-
-	// Decode image
-	img, format, err := image.Decode(srcFile)
-	if err != nil {
-		return ErrInvalidImage
+		return err
 	}
 
 	// Get original bounds
@@ -121,17 +126,10 @@ func (ip *ImageProcessor) Resize() error {
 
 // Crop crops an image
 func (ip *ImageProcessor) Crop(x, y, width, height int) error {
-	// Open source image
-	srcFile, err := os.Open(ip.config.Source)
+	// Open and decode source image
+	img, format, err := decodeImageFile(ip.config.Source, ip.config.MaxPixels)
 	if err != nil {
-		return ErrInvalidImage
-	}
-	defer srcFile.Close()
-
-	// Decode image
-	img, format, err := image.Decode(srcFile)
-	if err != nil {
-		return ErrInvalidImage
+		return err
 	}
 
 	bounds := img.Bounds()
@@ -171,17 +169,10 @@ func (ip *ImageProcessor) Fit() error {
 
 // Fill resizes and crops image to fill exact dimensions
 func (ip *ImageProcessor) Fill() error {
-	// Open source image
-	srcFile, err := os.Open(ip.config.Source)
+	// Open and decode source image
+	img, format, err := decodeImageFile(ip.config.Source, ip.config.MaxPixels)
 	if err != nil {
-		return ErrInvalidImage
-	}
-	defer srcFile.Close()
-
-	// Decode image
-	img, format, err := image.Decode(srcFile)
-	if err != nil {
-		return ErrInvalidImage
+		return err
 	}
 
 	bounds := img.Bounds()
@@ -234,17 +225,10 @@ func (ip *ImageProcessor) Fill() error {
 
 // Rotate rotates an image by 90, 180, or 270 degrees
 func (ip *ImageProcessor) Rotate(degrees int) error {
-	// Open source image
-	srcFile, err := os.Open(ip.config.Source)
+	// Open and decode source image
+	img, format, err := decodeImageFile(ip.config.Source, ip.config.MaxPixels)
 	if err != nil {
-		return ErrInvalidImage
-	}
-	defer srcFile.Close()
-
-	// Decode image
-	img, format, err := image.Decode(srcFile)
-	if err != nil {
-		return ErrInvalidImage
+		return err
 	}
 
 	bounds := img.Bounds()
@@ -409,7 +393,36 @@ func DeleteWithThumbnail(path, thumbPrefix string) error {
 	return nil
 }
 
-// ReadImage reads image from reader and returns image.Image
+// decodeImageFile decodes the image at path after checking, from the
+// header alone, that it is no larger than maxPixels.
+func decodeImageFile(path string, maxPixels int) (image.Image, string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, "", ErrInvalidImage
+	}
+	defer f.Close()
+
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return nil, "", ErrInvalidImage
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxPixels/cfg.Height {
+		return nil, "", ErrImageTooLarge
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, "", ErrInvalidImage
+	}
+
+	img, format, err := image.Decode(f)
+	if err != nil {
+		return nil, "", ErrInvalidImage
+	}
+	return img, format, nil
+}
+
+// ReadImage reads image from reader and returns image.Image.
+// Unlike ImageProcessor, it does not limit image dimensions: do not pass
+// untrusted input without checking image.DecodeConfig first.
 func ReadImage(r io.Reader) (image.Image, string, error) {
 	return image.Decode(r)
 }

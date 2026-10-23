@@ -294,8 +294,37 @@ db.Table("logs").
     Delete()
 ```
 
-:::caution[Hati-hati!]
-Selalu gunakan `Where()` sebelum `Delete()`. Tanpa kondisi, SEMUA data di tabel akan terhapus!
+:::note
+`Delete()` dan `Update()` tanpa `Where()` ditolak dengan error `database.ErrNoWhere`, supaya kondisi yang terlupa tidak menghapus atau menimpa seluruh tabel. Jika memang ingin mengenai semua baris, tulis secara eksplisit: `WhereRaw("1 = 1")`.
+:::
+
+## Keamanan: Input dari User
+
+Nilai pada `Where`, `WhereIn`, `Insert`, dan `Update` selalu dikirim sebagai parameter `?`, jadi aman dari SQL injection.
+
+Nama tabel, nama kolom, operator, dan arah sort **tidak bisa** dikirim sebagai parameter, jadi query builder memvalidasinya:
+
+- Kolom/tabel harus berupa nama: `id`, `users.name`, `users.*`, atau `users.name AS alias`
+- Operator `Where` hanya `=`, `!=`, `<>`, `<`, `>`, `<=`, `>=`, `LIKE`, `NOT LIKE`
+- Arah `OrderBy` hanya `ASC` atau `DESC`
+
+Input yang tidak valid membuat query gagal dengan error (`ErrInvalidIdentifier`, `ErrInvalidOperator`, `ErrInvalidDirection`) dan tidak pernah dieksekusi. Meski begitu, tetap petakan input user ke whitelist:
+
+```go
+columns := map[string]string{"0": "id", "1": "name", "2": "price"}
+orderCol := columns[c.Query("sort")]
+if orderCol == "" {
+    orderCol = "id"
+}
+orderDir := "asc"
+if c.Query("dir") == "desc" {
+    orderDir = "desc"
+}
+db.Table("products").OrderBy(orderCol, orderDir).Get(&products)
+```
+
+:::caution[Raw SQL]
+`SelectRaw`, `WhereRaw`, dan `Having` tidak divalidasi. Jangan pernah menyusun teks SQL-nya dari input user; kirim nilai sebagai argumen `?`.
 :::
 
 ## Aggregate Functions

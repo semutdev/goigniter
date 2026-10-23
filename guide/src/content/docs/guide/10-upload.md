@@ -41,12 +41,16 @@ func (c *Controller) Upload() {
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `UploadPath` | string | Direktori tujuan upload |
-| `AllowedTypes` | string | Ekstensi yang diizinkan, dipisahkan pipa (e.g., `jpg|png|pdf`) |
+| `AllowedTypes` | string | **Wajib.** Ekstensi yang diizinkan, dipisahkan pipa (e.g., `jpg|png|pdf`). Kosong = upload ditolak (`ErrNoAllowedTypes`). `html`, `htm`, `svg`, `js` dan ekstensi skrip server selalu ditolak |
 | `MaxSize` | int64 | Ukuran maksimal dalam KB (0 = unlimited) |
 | `FileName` | string | Cara penamaan file: `original`, `random`, `timestamp`, atau custom name |
 | `Overwrite` | bool | Timpa file yang sudah ada |
 | `CreateDirs` | bool | Buat direktori jika belum ada |
 | `FileExt` | string | Paksa ekstensi tertentu (e.g., `.jpg`) |
+
+:::caution
+File yang di-upload ke `public/` disajikan dari domain aplikasi Anda sendiri. Karena itu file yang dieksekusi browser (HTML, SVG, JavaScript) selalu ditolak: file seperti itu bisa menjalankan skrip atas nama user yang sedang login (stored XSS). Gunakan `FileName: "random"` agar nama file tidak bisa ditebak.
+:::
 
 ## Result Properties
 

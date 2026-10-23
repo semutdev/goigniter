@@ -20,9 +20,14 @@ type RecoveryConfig struct {
 	DisableStackAll   bool
 	DisablePrintStack bool
 	LogFunc           func(c *core.Context, err any, stack []byte)
-	// HideErrorDetails hides error details in production (recommended)
+	// ShowErrorDetails includes the panic value in the response body.
+	// Enable it only in development: panic messages can leak secrets,
+	// SQL or file paths. By default ProductionMessage is shown instead.
+	ShowErrorDetails bool
+	// HideErrorDetails is deprecated: details are hidden by default.
+	// When true it overrides ShowErrorDetails.
 	HideErrorDetails bool
-	// ProductionMessage is the message shown when HideErrorDetails is true
+	// ProductionMessage is the message shown when error details are hidden
 	ProductionMessage string
 }
 
@@ -49,12 +54,11 @@ func RecoveryWithConfig(config RecoveryConfig) core.Middleware {
 						log.Printf("[PANIC RECOVER] %v\n%s", r, stack)
 					}
 
-					// Hide error details in production
-					if config.HideErrorDetails {
-						c.String(http.StatusInternalServerError, config.ProductionMessage)
-					} else {
+					if config.ShowErrorDetails && !config.HideErrorDetails {
 						c.String(http.StatusInternalServerError,
 							fmt.Sprintf("Internal Server Error: %v", r))
+					} else {
+						c.String(http.StatusInternalServerError, config.ProductionMessage)
 					}
 				}
 			}()
