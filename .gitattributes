@@ -1,0 +1,2 @@
+# Templates are embedded in the goigniter CLI: keep them byte-identical on every platform
+cmd/goigniter/templates/** text eol=lf
