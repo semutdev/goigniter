@@ -1,0 +1,168 @@
+package admin
+
+import (
+	"net/http"
+	"strconv"
+
+	"{{.ModulePath}}/application/config"
+	"{{.ModulePath}}/application/libs"
+	"{{.ModulePath}}/application/models"
+
+	"github.com/semutdev/goigniter/system/core"
+)
+
+func init() {
+	core.Register(&Users{}, "admin")
+}
+
+type Users struct {
+	core.Controller
+}
+
+func (u *Users) Routes() map[string]string {
+	return map[string]string{
+		"Edit":   "edit/:id",
+		"Update": "update/:id",
+		"Delete": "delete/:id",
+	}
+}
+
+const usersPerPage = 10
+
+// Index displays the user list
+func (u *Users) Index() error {
+	page, _ := strconv.Atoi(u.Ctx.Query("page"))
+	if page < 1 {
+		page = 1
+	}
+
+	var users []models.User
+	var total int64
+	if err := config.DB.Model(&models.User{}).Count(&total).Error; err != nil {
+		return err
+	}
+	if err := config.DB.Order("id").Offset((page - 1) * usersPerPage).Limit(usersPerPage).Find(&users).Error; err != nil {
+		return err
+	}
+
+	return u.Ctx.View("admin/users/index", core.Map{
+		"Title":    "Users",
+		"AppName":  "{{.AppName}}",
+		"User":     libs.GetCurrentUser(u.Ctx),
+		"Users":    users,
+		"Page":     page,
+		"PrevPage": page - 1,
+		"NextPage": page + 1,
+		"HasPrev":  page > 1,
+		"HasNext":  int64(page*usersPerPage) < total,
+	})
+}
+
+// Create displays the create user form
+func (u *Users) Create() error {
+	return u.showForm("Create User", &models.User{Role: "user"}, "")
+}
+
+// Store saves a new user
+func (u *Users) Store() error {
+	form := u.formUser(&models.User{})
+	password := u.Ctx.FormValue("password")
+
+	if form.Email == "" || password == "" {
+		return u.showForm("Create User", form, "Email and password are required")
+	}
+
+	if _, err := libs.CreateUser(form.Email, password, form.FirstName, form.LastName, form.Role); err != nil {
+		return u.showForm("Create User", form, "Failed to create user: "+err.Error())
+	}
+	return u.Ctx.Redirect(http.StatusFound, "/admin/users")
+}
+
+// Edit displays the edit user form
+func (u *Users) Edit() error {
+	editUser, ok := u.findUser()
+	if !ok {
+		return u.Ctx.Redirect(http.StatusFound, "/admin/users")
+	}
+	return u.showForm("Edit User", editUser, "")
+}
+
+// Update saves user changes
+func (u *Users) Update() error {
+	editUser, ok := u.findUser()
+	if !ok {
+		return u.Ctx.Redirect(http.StatusFound, "/admin/users")
+	}
+
+	u.formUser(editUser)
+	editUser.IsActive = u.Ctx.FormValue("is_active") == "on"
+	if editUser.Email == "" {
+		return u.showForm("Edit User", editUser, "Email is required")
+	}
+	if password := u.Ctx.FormValue("password"); password != "" {
+		if err := editUser.SetPassword(password); err != nil {
+			return err
+		}
+	}
+
+	if err := config.DB.Save(editUser).Error; err != nil {
+		return u.showForm("Edit User", editUser, "Failed to save user: "+err.Error())
+	}
+	return u.Ctx.Redirect(http.StatusFound, "/admin/users")
+}
+
+// Delete removes a user (called by the htmx Delete button)
+func (u *Users) Delete() error {
+	editUser, ok := u.findUser()
+	if !ok {
+		return u.Ctx.String(http.StatusNotFound, "User not found")
+	}
+	if current := libs.GetCurrentUser(u.Ctx); current != nil && current.ID == editUser.ID {
+		return u.Ctx.String(http.StatusBadRequest, "You cannot delete your own account")
+	}
+
+	if err := config.DB.Delete(editUser).Error; err != nil {
+		return err
+	}
+
+	// htmx replaces the table row with this (empty) response
+	if u.Ctx.Header("HX-Request") == "true" {
+		return u.Ctx.String(http.StatusOK, "")
+	}
+	return u.Ctx.Redirect(http.StatusFound, "/admin/users")
+}
+
+// findUser loads the user named by the :id route parameter.
+func (u *Users) findUser() (*models.User, bool) {
+	id, err := strconv.Atoi(u.Ctx.Param("id"))
+	if err != nil || id <= 0 {
+		return nil, false
+	}
+	var user models.User
+	if err := config.DB.First(&user, id).Error; err != nil {
+		return nil, false
+	}
+	return &user, true
+}
+
+// formUser copies the submitted fields into user.
+func (u *Users) formUser(user *models.User) *models.User {
+	user.Email = u.Ctx.FormValue("email")
+	user.FirstName = u.Ctx.FormValue("first_name")
+	user.LastName = u.Ctx.FormValue("last_name")
+	user.Role = "user"
+	if u.Ctx.FormValue("role") == "admin" {
+		user.Role = "admin"
+	}
+	return user
+}
+
+func (u *Users) showForm(title string, editUser *models.User, errMsg string) error {
+	return u.Ctx.View("admin/users/_form", core.Map{
+		"Title":    title,
+		"AppName":  "{{.AppName}}",
+		"User":     libs.GetCurrentUser(u.Ctx),
+		"EditUser": editUser,
+		"Error":    errMsg,
+	})
+}

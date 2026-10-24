@@ -1,0 +1,42 @@
+package admin
+
+import (
+	"net/http"
+
+	"{{.ModulePath}}/application/config"
+	"{{.ModulePath}}/application/libs"
+	"{{.ModulePath}}/application/models"
+
+	"github.com/semutdev/goigniter/system/core"
+)
+
+func init() {
+	core.Register(&Settings{}, "admin")
+}
+
+type Settings struct {
+	core.Controller
+}
+
+// Index displays the settings form
+func (s *Settings) Index() error {
+	return s.Ctx.View("admin/settings/index", core.Map{
+		"Title":       "Settings",
+		"AppName":     "{{.AppName}}",
+		"User":        libs.GetCurrentUser(s.Ctx),
+		"SiteName":    models.GetSetting(config.DB, "site_name"),
+		"SiteTagline": models.GetSetting(config.DB, "site_tagline"),
+		"SiteLogo":    models.GetSetting(config.DB, "site_logo"),
+		"Success":     s.Ctx.Query("success") == "1",
+	})
+}
+
+// Update saves the settings
+func (s *Settings) Update() error {
+	for _, key := range []string{"site_name", "site_tagline", "site_logo"} {
+		if err := models.SetSetting(config.DB, key, s.Ctx.FormValue(key)); err != nil {
+			return err
+		}
+	}
+	return s.Ctx.Redirect(http.StatusFound, "/admin/settings?success=1")
+}

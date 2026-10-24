@@ -7,86 +7,69 @@ sidebar:
 
 ## Prasyarat
 
-Pastikan Go sudah terinstall:
+[Go](https://go.dev/dl/) 1.24 atau lebih baru. Tidak perlu yang lain: tanpa C compiler, tanpa Node, tanpa server database (SQLite sudah termasuk).
 
 ```bash
 go version
 ```
 
-## Quick Start
-
-### Opsi 1: Setup Wizard (Rekomendasi)
-
-Jalankan satu perintah untuk membuat project baru:
+## Membuat Project
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/semutdev/goigniter/main/setup/setup.sh | bash
+go install github.com/semutdev/goigniter/cmd/goigniter@latest
+goigniter new myapp
+cd myapp
+go run .
 ```
 
-Wizard akan meminta:
-- Nama project
-- Tipe database (SQLite / MySQL)
-- Kredensial MySQL (jika pilih MySQL)
+Buka http://localhost:8080 dan login sebagai `admin@admin.com`. Saat pertama kali dijalankan, password admin ditampilkan di console:
 
-Setelah selesai:
+```
+Admin account created: admin@admin.com / 3f9c2a7b1e04d6c8a2 (shown only once, change it after logging in)
+```
+
+Tabel dibuat otomatis saat aplikasi start. Tidak ada langkah migrasi atau seeding terpisah.
+
+:::tip[`goigniter: command not found`?]
+`go install` menaruh binary di `$(go env GOPATH)/bin` (di Windows `%USERPROFILE%\go\bin`). Tambahkan folder itu ke `PATH`, atau jalankan CLI tanpa install:
 
 ```bash
-cd namaproject
-go mod tidy
-go run main.go
+go run github.com/semutdev/goigniter/cmd/goigniter@latest new myapp
 ```
+:::
 
-### Opsi 2: Download Starter
+### Memakai MySQL
 
-Clone repository dan gunakan starter template:
+Default-nya SQLite. Untuk MySQL, berikan detail koneksinya (database harus sudah dibuat):
 
 ```bash
-git clone https://github.com/semutdev/goigniter
-cd goigniter/starter
+goigniter new myapp --db=mysql --db-user=root --db-pass=rahasia --db-name=myapp
 ```
 
-### Copy Environment
-
-```bash
-cp .env.example .env
-```
-
-### Install Dependencies
-
-```bash
-go mod tidy
-```
-
-### Jalankan
-
-```bash
-go run main.go
-```
-
-Buka http://localhost:8080 — halaman selamat datang akan tampil.
+Semua opsi: `goigniter help`. Database bisa diganti kapan saja di `.env` (`DB_DRIVER`, `DB_DSN`).
 
 ## Struktur Folder
 
 ```
 myapp/
 ├── application/
-│   ├── controllers/    # Controller kamu
+│   ├── config/         # Koneksi database
+│   ├── controllers/    # Controller kamu (admin/ berisi panel admin)
+│   ├── libs/           # Kode bersama, mis. autentikasi
+│   ├── models/         # Model GORM
 │   └── views/          # Template HTML
-├── public/             # Static files (CSS, JS, images)
+├── database/           # Setup tabel dan data awal
+├── public/             # File statis, disajikan di /static/
+├── .env                # Konfigurasi (APP_KEY, database, akun admin)
 ├── go.mod
 └── main.go             # Entry point
 ```
 
-| Direktori | Fungsi |
-|-----------|--------|
-| `application/controllers/` | Handler HTTP request |
-| `application/views/` | Template HTML |
-| `public/` | Asset statis |
-| `main.go` | Entry point aplikasi |
+Aplikasi yang dihasilkan sudah berisi halaman login dan panel admin dengan dashboard, manajemen user, dan settings. Pakai sebagai titik awal, atau hapus bagian yang tidak diperlukan.
 
 ## Hello World
 
-Tambah route baru di `main.go`:
+Tambah route baru di `main.go`, sebelum `app.Run`:
 
 ```go
 app.GET("/hello", func(c *core.Context) error {
@@ -100,10 +83,10 @@ Restart server dan buka http://localhost:8080/hello.
 
 ## Hot Reload (Opsional)
 
-Gunakan [Air](https://github.com/cosmtrek/air) untuk auto-restart saat file berubah:
+Template sudah otomatis di-reload setiap request saat development. Agar server juga restart saat kode Go berubah, gunakan [Air](https://github.com/air-verse/air):
 
 ```bash
-go install github.com/cosmtrek/air@latest
+go install github.com/air-verse/air@latest
 air
 ```
 

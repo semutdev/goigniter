@@ -133,10 +133,10 @@ GoIgniter sudah memiliki **core foundation yang solid** (routing, controller, te
 
 | Fitur | Status | Catatan |
 |-------|:------:|---------|
-| Bash setup wizard (interactive + non-interactive) | ✅ | `setup/setup.sh` |
-| Template processor | ✅ | `setup/installer.sh` (25 .tmpl) |
-| GitHub-curl installer | ✅ | `curl -sSL ... \| bash` |
-| Generated admin app (login + dashboard + CRUD) | ✅ | Default: admin@admin.com / password |
+| Go CLI generator (`goigniter new`) | ✅ | `cmd/goigniter`, cross-platform, templates embedded |
+| Template processor | ✅ | `cmd/goigniter/scaffold.go` (22 .tmpl) |
+| GitHub-curl installer | ✅ | `setup/setup.sh`, now a wrapper around the CLI |
+| Generated admin app (login + dashboard + CRUD) | ✅ | Admin password random, printed on first run; covered by an end-to-end test |
 | DB choice (SQLite / MySQL) | ✅ | `--db` flag |
 | APP_KEY auto-generate | ✅ | `openssl rand` |
 
@@ -177,11 +177,11 @@ GoIgniter sudah memiliki **core foundation yang solid** (routing, controller, te
 
 | Aspek | CI3 | GoIgniter | Selisih |
 |-------|-----|-----------|---------|
-| One-command install | ✅ (zip) | ✅ (curl setup.sh) | setara |
+| One-command install | ✅ (zip) | ✅ (`goigniter new`) | setara |
 | Auto-routing | ✅ | ✅ AutoRoute | setara |
 | Controller inheritance | ✅ | ✅ base Controller | setara |
 | Migration builder | ⚠️ manual SQL | ❌ | belom |
-| Seeder | ✅ | ⚠️ bash `DB_SEED=true` | basic |
+| Seeder | ✅ | ⚠️ auto first-run seed (generated app) | basic |
 | Config file load | ✅ `config.php` | ⚠️ env only | kurang |
 | `form_open()` helper | ✅ | ❌ | belom |
 | Validation set_rules | ✅ | ❌ | besar |

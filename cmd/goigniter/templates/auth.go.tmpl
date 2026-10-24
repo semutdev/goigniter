@@ -1,0 +1,67 @@
+package controllers
+
+import (
+	"net/http"
+
+	"{{.ModulePath}}/application/libs"
+
+	"github.com/semutdev/goigniter/system/core"
+)
+
+func init() {
+	core.Register(&Auth{})
+}
+
+type Auth struct {
+	core.Controller
+}
+
+func (a *Auth) AllowedMethods() map[string][]string {
+	return map[string][]string{
+		"Login":   {"GET"},
+		"Dologin": {"POST"},
+		"Logout":  {"GET", "POST"},
+	}
+}
+
+// Login displays the login form
+func (a *Auth) Login() error {
+	if libs.GetCurrentUser(a.Ctx) != nil {
+		return a.Ctx.Redirect(http.StatusFound, "/admin/dashboard")
+	}
+	return a.showLogin("")
+}
+
+// Dologin processes the login form
+func (a *Auth) Dologin() error {
+	email := a.Ctx.FormValue("email")
+	password := a.Ctx.FormValue("password")
+
+	if email == "" || password == "" {
+		return a.showLogin("Email and password are required")
+	}
+
+	user, err := libs.Login(email, password)
+	if err != nil {
+		return a.showLogin("Invalid email or password")
+	}
+
+	if err := libs.SetSession(a.Ctx, user); err != nil {
+		return err
+	}
+	return a.Ctx.Redirect(http.StatusFound, "/admin/dashboard")
+}
+
+// Logout clears the session
+func (a *Auth) Logout() error {
+	libs.ClearSession(a.Ctx)
+	return a.Ctx.Redirect(http.StatusFound, "/auth/login")
+}
+
+func (a *Auth) showLogin(errMsg string) error {
+	return a.Ctx.View("auth/login", core.Map{
+		"Title":   "Login",
+		"AppName": "{{.AppName}}",
+		"Error":   errMsg,
+	})
+}
