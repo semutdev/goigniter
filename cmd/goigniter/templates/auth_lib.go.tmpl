@@ -1,0 +1,88 @@
+package libs
+
+import (
+	"errors"
+
+	"{{.ModulePath}}/application/config"
+	"{{.ModulePath}}/application/models"
+
+	"github.com/semutdev/goigniter/system/core"
+	"github.com/semutdev/goigniter/system/libraries/session"
+)
+
+const (
+	sessionKeyUserID  = "user_id"
+	contextKeyCurrent = "current_user"
+)
+
+var (
+	ErrInvalidCredentials = errors.New("invalid email or password")
+	ErrUserInactive       = errors.New("user account is inactive")
+)
+
+// Login checks the credentials and returns the user.
+func Login(email, password string) (*models.User, error) {
+	var user models.User
+	if err := config.DB.Where(&models.User{Email: email}).First(&user).Error; err != nil {
+		return nil, ErrInvalidCredentials
+	}
+	// Check the password before the status, so inactive accounts cannot be
+	// discovered without knowing their password.
+	if !user.CheckPassword(password) {
+		return nil, ErrInvalidCredentials
+	}
+	if !user.IsActive {
+		return nil, ErrUserInactive
+	}
+	return &user, nil
+}
+
+// SetSession logs the user in.
+func SetSession(c *core.Context, user *models.User) error {
+	sess := session.Get(c)
+	sess.Set(sessionKeyUserID, user.ID)
+	return sess.Save(c)
+}
+
+// ClearSession logs the current user out.
+func ClearSession(c *core.Context) {
+	session.Get(c).Destroy(c)
+}
+
+// GetCurrentUser returns the logged-in, active user, or nil.
+// The result is cached for the rest of the request.
+func GetCurrentUser(c *core.Context) *models.User {
+	if user, ok := c.Get(contextKeyCurrent).(*models.User); ok {
+		return user
+	}
+
+	id := session.Get(c).GetInt(sessionKeyUserID)
+	if id <= 0 {
+		return nil
+	}
+
+	var user models.User
+	if err := config.DB.First(&user, id).Error; err != nil || !user.IsActive {
+		return nil
+	}
+	c.Set(contextKeyCurrent, &user)
+	return &user
+}
+
+// CreateUser creates an active user with a hashed password.
+func CreateUser(email, password, firstName, lastName, role string) (*models.User, error) {
+	user := &models.User{
+		Email:     email,
+		FirstName: firstName,
+		LastName:  lastName,
+		Role:      role,
+		IsActive:  true,
+	}
+	if err := user.SetPassword(password); err != nil {
+		return nil, err
+	}
+	if err := config.DB.Create(user).Error; err != nil {
+		return nil, err
+	}
+	return user, nil
+}

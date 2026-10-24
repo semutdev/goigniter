@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	core.Register(&Dashboard{})
+	core.Register(&Dashboard{}, "admin")
 }
 
 type Dashboard struct {
@@ -17,17 +17,16 @@ type Dashboard struct {
 }
 
 // Index displays the admin dashboard
-func (d *Dashboard) Index() {
-	user := libs.GetCurrentUser(d.Ctx)
-	
-	// Get stats
+func (d *Dashboard) Index() error {
 	var userCount int64
-	config.DB.Model(&models.User{}).Count(&userCount)
+	if err := config.DB.Model(&models.User{}).Count(&userCount).Error; err != nil {
+		return err
+	}
 
-	d.Ctx.View("admin/dashboard", core.Map{
+	return d.Ctx.View("admin/dashboard", core.Map{
 		"Title":     "Dashboard",
 		"AppName":   "{{.AppName}}",
-		"User":      user,
+		"User":      libs.GetCurrentUser(d.Ctx),
 		"UserCount": userCount,
 	})
 }

@@ -1,24 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
-{{template "header" .}}
+{{template "_header" .}}
 <body class="admin-body">
     <div class="admin-layout">
-        {{template "sidebar" .}}
-        
+        {{template "_sidebar" .}}
+
         <main class="main-content">
             {{if .Success}}
             <div class="alert alert-success">
                 Settings saved successfully!
             </div>
             {{end}}
-            
+
             <header class="page-header">
                 <h1>Settings</h1>
             </header>
 
             <div class="card">
                 <form action="/admin/settings/update" method="POST">
-                    
+
                     <div class="form-group">
                         <label for="site_name">Site Name</label>
                         <input type="text" id="site_name" name="site_name" value="{{.SiteName}}">

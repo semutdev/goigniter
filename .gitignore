@@ -1,5 +1,6 @@
 .env
-goigniter
+/goigniter
+/goigniter.exe
 /bin
 /vendor
 /tmp

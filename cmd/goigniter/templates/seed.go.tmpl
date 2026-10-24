@@ -1,0 +1,86 @@
+package database
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"log"
+	"os"
+
+	"{{.ModulePath}}/application/models"
+
+	"gorm.io/gorm"
+)
+
+// Setup creates or updates the tables and, on the first run, the admin
+// account and default settings. It is safe to call on every start.
+func Setup(db *gorm.DB) error {
+	if err := db.AutoMigrate(&models.User{}, &models.Setting{}); err != nil {
+		return err
+	}
+	if err := seedAdmin(db); err != nil {
+		return err
+	}
+	return seedSettings(db)
+}
+
+// seedAdmin creates the admin account when there are no users yet.
+// The password comes from ADMIN_PASSWORD, or is generated and printed once.
+func seedAdmin(db *gorm.DB) error {
+	var count int64
+	if err := db.Model(&models.User{}).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+
+	email := os.Getenv("ADMIN_EMAIL")
+	if email == "" {
+		email = "admin@admin.com"
+	}
+	password := os.Getenv("ADMIN_PASSWORD")
+	generated := password == ""
+	if generated {
+		b := make([]byte, 9)
+		if _, err := rand.Read(b); err != nil {
+			return err
+		}
+		password = hex.EncodeToString(b)
+	}
+
+	admin := &models.User{
+		Email:     email,
+		FirstName: "Admin",
+		LastName:  "User",
+		Role:      "admin",
+		IsActive:  true,
+	}
+	if err := admin.SetPassword(password); err != nil {
+		return err
+	}
+	if err := db.Create(admin).Error; err != nil {
+		return err
+	}
+
+	if generated {
+		log.Printf("Admin account created: %s / %s (shown only once, change it after logging in)", email, password)
+	} else {
+		log.Printf("Admin account created: %s (password from ADMIN_PASSWORD)", email)
+	}
+	return nil
+}
+
+func seedSettings(db *gorm.DB) error {
+	defaults := map[string]string{
+		"site_name":    "{{.AppName}}",
+		"site_tagline": "Built with GoIgniter",
+		"site_logo":    "",
+	}
+	for key, value := range defaults {
+		setting := models.Setting{Key: key, Value: value}
+		if err := db.Where(&models.Setting{Key: key}).FirstOrCreate(&setting).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}

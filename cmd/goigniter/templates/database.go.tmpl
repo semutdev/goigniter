@@ -1,0 +1,32 @@
+package config
+
+import (
+	"log"
+	"os"
+
+	"github.com/glebarez/sqlite" // pure Go SQLite driver: no C compiler needed
+	"gorm.io/driver/mysql"
+	"gorm.io/gorm"
+)
+
+// DB is the shared database connection.
+var DB *gorm.DB
+
+// ConnectDB opens the database configured by DB_DRIVER and DB_DSN.
+func ConnectDB() {
+	dsn := os.Getenv("DB_DSN")
+
+	var dialector gorm.Dialector
+	switch os.Getenv("DB_DRIVER") {
+	case "mysql":
+		dialector = mysql.Open(dsn)
+	default:
+		dialector = sqlite.Open(dsn)
+	}
+
+	db, err := gorm.Open(dialector, &gorm.Config{})
+	if err != nil {
+		log.Fatalf("Failed to connect to database: %v", err)
+	}
+	DB = db
+}

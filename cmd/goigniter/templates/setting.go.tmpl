@@ -1,0 +1,34 @@
+package models
+
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
+
+type Setting struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Key       string    `gorm:"uniqueIndex;size:100;not null" json:"key"`
+	Value     string    `gorm:"type:text" json:"value"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetSetting returns the value of a setting, or "" if it does not exist.
+func GetSetting(db *gorm.DB, key string) string {
+	var setting Setting
+	if err := db.Where(&Setting{Key: key}).First(&setting).Error; err != nil {
+		return ""
+	}
+	return setting.Value
+}
+
+// SetSetting creates or updates a setting.
+func SetSetting(db *gorm.DB, key, value string) error {
+	var setting Setting
+	if err := db.Where(&Setting{Key: key}).FirstOrInit(&setting).Error; err != nil {
+		return err
+	}
+	setting.Value = value
+	return db.Save(&setting).Error
+}

@@ -19,43 +19,46 @@
 - Template engine with hot reload
 - Session management (cookie-based, HMAC signed + AES encrypted)
 - Auto-routing support
-- **Setup wizard** - Create new projects with one command
+- **Project generator** - `goigniter new myapp` creates a working app with login and admin panel
 - Secure file upload with MIME validation
 
 ---
 
 ## Create New Project
 
-The fastest way to create a new GoIgniter project is using the setup script:
-
-### Quick Start (Copy & Paste)
+All you need is [Go](https://go.dev/dl/) 1.24+. No C compiler, no database server: SQLite is built in. Works the same on Windows, macOS and Linux.
 
 ```bash
-# Interactive mode - will prompt for project details
-curl -sSL https://raw.githubusercontent.com/semutdev/goigniter/main/setup/setup.sh | bash
+go install github.com/semutdev/goigniter/cmd/goigniter@latest
+goigniter new myapp
+cd myapp
+go run .
 ```
+
+Open http://localhost:8080 and log in as `admin@admin.com`. The admin password is printed in the console on the first run (or set `ADMIN_PASSWORD` in `.env` before starting). Tables are created automatically.
+
+Without installing the CLI:
 
 ```bash
-# Non-interactive mode - create project directly
-curl -sSL https://raw.githubusercontent.com/semutdev/goigniter/main/setup/setup.sh | bash -s -- --name=myapp --db=sqlite
+go run github.com/semutdev/goigniter/cmd/goigniter@latest new myapp
 ```
 
-```bash
-# With MySQL database
-curl -sSL https://raw.githubusercontent.com/semutdev/goigniter/main/setup/setup.sh | bash -s -- --name=myapp --db=mysql --db-user=root --db-pass=password --db-name=myapp
-```
-
-### Setup Options
+### Options
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `--name` | Project name | (prompt) |
+| `--module` | Go module path | (project name) |
 | `--db` | Database type (sqlite/mysql) | sqlite |
 | `--db-host` | MySQL host | 127.0.0.1 |
 | `--db-port` | MySQL port | 3306 |
 | `--db-user` | MySQL user | root |
 | `--db-pass` | MySQL password | (empty) |
 | `--db-name` | MySQL database name | (project name) |
+| `--skip-tidy` | Don't run `go mod tidy` | false |
+
+```bash
+goigniter new myapp --db=mysql --db-user=root --db-pass=password --db-name=myapp
+```
 
 ### Generated Project Includes
 
@@ -64,21 +67,7 @@ curl -sSL https://raw.githubusercontent.com/semutdev/goigniter/main/setup/setup.
 - **HTMX + Minimal CSS** - Modern UI without page reloads
 - **SQLite/MySQL** - Choose your database
 
-### After Setup
-
-```bash
-cd myapp
-
-# Add local goigniter dependency (for development)
-echo 'replace github.com/semutdev/goigniter => ../' >> go.mod
-
-go mod tidy
-
-# First run: create tables and admin user
-DB_SEED=true go run main.go
-```
-
-**Default login:** `admin@admin.com` / `password`
+The old `curl ... setup.sh | bash` one-liner still works; it now runs this CLI.
 
 ---
 
@@ -134,12 +123,10 @@ goigniter/
 │   ├── middleware/     # Built-in middleware
 │   ├── libraries/      # Session, database query builder
 │   └── helpers/        # URL helpers, template funcs
+├── cmd/goigniter/      # CLI: `goigniter new` (templates/ holds the generated files)
 ├── examples/           # Usage examples
-├── starter/            # Quick start template
-└── setup/              # Project setup wizard
-    ├── setup.sh        # Entry point (curl downloads this)
-    ├── installer.sh    # Template processor
-    └── templates/      # All generated file templates
+├── starter/            # Minimal starter template
+└── setup/setup.sh      # Legacy curl installer, runs the CLI
 ```
 
 ## License

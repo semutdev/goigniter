@@ -1,23 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
-{{template "header" .}}
+{{template "_header" .}}
 <body class="admin-body">
     <div class="admin-layout">
-        {{template "sidebar" .}}
-        
+        {{template "_sidebar" .}}
+
         <main class="main-content">
-            {{if .Success}}
-            <div class="alert alert-success">
-                Settings saved successfully!
-            </div>
-            {{end}}
-            
-            {{if .Error}}
-            <div class="alert alert-error">
-                {{.Error}}
-            </div>
-            {{end}}
-            
             <header class="page-header">
                 <h1>Dashboard</h1>
                 <p>Welcome back, {{.User.FullName}}!</p>

@@ -1,0 +1,85 @@
+package main
+
+import (
+	"log"
+	"net/http"
+	"os"
+	"strings"
+
+	"{{.ModulePath}}/application/config"
+	_ "{{.ModulePath}}/application/controllers"
+	_ "{{.ModulePath}}/application/controllers/admin"
+	"{{.ModulePath}}/application/libs"
+	"{{.ModulePath}}/database"
+
+	"github.com/joho/godotenv"
+	"github.com/semutdev/goigniter/system/core"
+	"github.com/semutdev/goigniter/system/helpers"
+	"github.com/semutdev/goigniter/system/libraries/session"
+	"github.com/semutdev/goigniter/system/middleware"
+)
+
+func main() {
+	godotenv.Load()
+
+	// Database: connect, create/update tables, create the admin on first run
+	config.ConnectDB()
+	if err := database.Setup(config.DB); err != nil {
+		log.Fatalf("Database setup failed: %v", err)
+	}
+
+	port := os.Getenv("APP_PORT")
+	if port == "" {
+		port = ":8080"
+	}
+	appURL := os.Getenv("APP_URL")
+	if appURL == "" {
+		appURL = "http://localhost" + port
+	}
+	helpers.Init(appURL)
+
+	sessionSecret := os.Getenv("APP_KEY")
+	if len(sessionSecret) < session.MinSecretLength {
+		log.Fatal("APP_KEY must be set to at least 32 characters (generate one with: openssl rand -hex 32)")
+	}
+	session.Init(session.Config{
+		Secret: sessionSecret,
+		MaxAge: 86400,
+		Secure: strings.HasPrefix(appURL, "https://"),
+	})
+
+	app := core.New()
+
+	// In development: reload templates on every request and show error details
+	dev := os.Getenv("APP_ENV") != "production"
+	app.SetDebug(dev)
+
+	if err := app.LoadTemplatesWithFuncs("./application/views", dev, helpers.AllTemplateFuncs()); err != nil {
+		log.Fatalf("Failed to load templates: %v", err)
+	}
+
+	app.Use(middleware.Logger())
+	app.Use(middleware.Recovery())
+	app.Use(middleware.SecurityHeaders())
+	app.Use(requireLogin)
+
+	app.Static("/static/", "./public")
+	app.AutoRoute()
+	app.GET("/", func(c *core.Context) error {
+		return c.Redirect(http.StatusFound, "/admin/dashboard")
+	})
+
+	log.Printf("Server running at %s", appURL)
+	log.Fatal(app.Run(port))
+}
+
+// requireLogin redirects guests away from /admin pages.
+func requireLogin(next core.HandlerFunc) core.HandlerFunc {
+	return func(c *core.Context) error {
+		path := c.Path()
+		if (path == "/admin" || strings.HasPrefix(path, "/admin/")) && libs.GetCurrentUser(c) == nil {
+			return c.Redirect(http.StatusFound, "/auth/login")
+		}
+		return next(c)
+	}
+}

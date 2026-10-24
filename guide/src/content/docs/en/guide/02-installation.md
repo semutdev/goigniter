@@ -7,86 +7,69 @@ sidebar:
 
 ## Prerequisites
 
-Make sure Go is installed:
+[Go](https://go.dev/dl/) 1.24 or newer. Nothing else: no C compiler, no Node, no database server (SQLite is built in).
 
 ```bash
 go version
 ```
 
-## Quick Start
-
-### Option 1: Setup Wizard (Recommended)
-
-Run a single command to scaffold a new project:
+## Create a Project
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/semutdev/goigniter/main/setup/setup.sh | bash
+go install github.com/semutdev/goigniter/cmd/goigniter@latest
+goigniter new myapp
+cd myapp
+go run .
 ```
 
-The wizard will ask for:
-- Project name
-- Database type (SQLite / MySQL)
-- MySQL credentials (if MySQL is selected)
+Open http://localhost:8080 and log in as `admin@admin.com`. On the first run the console prints the admin password:
 
-After completion:
+```
+Admin account created: admin@admin.com / 3f9c2a7b1e04d6c8a2 (shown only once, change it after logging in)
+```
+
+Tables are created automatically on startup. There is no separate migration or seeding step.
+
+:::tip[`goigniter: command not found`?]
+`go install` puts the binary in `$(go env GOPATH)/bin` (on Windows `%USERPROFILE%\go\bin`). Add that folder to your `PATH`, or run the CLI without installing it:
 
 ```bash
-cd yourproject
-go mod tidy
-go run main.go
+go run github.com/semutdev/goigniter/cmd/goigniter@latest new myapp
 ```
+:::
 
-### Option 2: Download Starter
+### Using MySQL
 
-Clone the repository and use the starter template:
+SQLite is the default. For MySQL, pass the connection details (the database must already exist):
 
 ```bash
-git clone https://github.com/semutdev/goigniter
-cd goigniter/starter
+goigniter new myapp --db=mysql --db-user=root --db-pass=secret --db-name=myapp
 ```
 
-### Copy Environment
-
-```bash
-cp .env.example .env
-```
-
-### Install Dependencies
-
-```bash
-go mod tidy
-```
-
-### Run
-
-```bash
-go run main.go
-```
-
-Open http://localhost:8080 — you should see the welcome page.
+All options: `goigniter help`. You can change the database later in `.env` (`DB_DRIVER`, `DB_DSN`).
 
 ## Project Structure
 
 ```
 myapp/
 ├── application/
-│   ├── controllers/    # Your controllers
+│   ├── config/         # Database connection
+│   ├── controllers/    # Your controllers (admin/ holds the admin panel)
+│   ├── libs/           # Shared code, e.g. authentication
+│   ├── models/         # GORM models
 │   └── views/          # HTML templates
-├── public/             # Static files (CSS, JS, images)
+├── database/           # Table setup and first-run data
+├── public/             # Static files, served at /static/
+├── .env                # Configuration (APP_KEY, database, admin account)
 ├── go.mod
 └── main.go             # Entry point
 ```
 
-| Directory | Purpose |
-|-----------|---------|
-| `application/controllers/` | HTTP request handlers |
-| `application/views/` | HTML templates |
-| `public/` | Static assets |
-| `main.go` | Application entry point |
+The generated app includes a login page and an admin panel with a dashboard, user management and settings. Use it as a starting point or delete what you don't need.
 
 ## Hello World
 
-Add a new route in `main.go`:
+Add a new route in `main.go`, before `app.Run`:
 
 ```go
 app.GET("/hello", func(c *core.Context) error {
@@ -100,10 +83,10 @@ Restart the server and visit http://localhost:8080/hello.
 
 ## Hot Reload (Optional)
 
-Use [Air](https://github.com/cosmtrek/air) for auto-restart on file changes:
+Templates already reload on every request in development. To also restart on Go code changes, use [Air](https://github.com/air-verse/air):
 
 ```bash
-go install github.com/cosmtrek/air@latest
+go install github.com/air-verse/air@latest
 air
 ```
 
