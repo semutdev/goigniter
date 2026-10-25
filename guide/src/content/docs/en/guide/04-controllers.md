@@ -56,9 +56,11 @@ Routes are automatically generated from controller and method names.
 | Method | HTTP Methods | URL Pattern |
 |--------|--------------|-------------|
 | `Index()` | GET, POST | `/{controller}` |
-| `Store()` | POST | `/{controller}/store` |
 | `Create()` | GET, POST | `/{controller}/create` |
+| `Store()`, `Save()`, `Insert()`, `Update()`, `Delete()`, `Destroy()`, `Remove()` | POST | `/{controller}/{method}` |
 | Any other method | GET, POST | `/{controller}/{method}` |
+
+Methods that change data are POST only, so they can't be triggered by a plain link or an `<img>` tag. This covers the verbs above and longer names built on them, such as `DeleteAll()` or `UpdateProfile()` (but not `Deleted()`). Use `AllowedMethods()` to change it.
 
 ## Controlling HTTP Methods
 
@@ -88,7 +90,7 @@ func (a *Auth) Dologin() {
 }
 ```
 
-All methods accept GET and POST by default.
+A method listed in `AllowedMethods()` accepts only the HTTP methods you give it. Methods not listed keep the defaults from the table above.
 
 ## Custom Route Patterns
 

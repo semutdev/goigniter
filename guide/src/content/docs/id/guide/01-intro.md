@@ -33,7 +33,7 @@ Goigniter menyediakan semua ini sebagai toolkit yang terpadu — tanpa perlu ass
 - **Middleware pipeline** — global, group, dan controller-level
 - **Upload file** — dengan validasi dan image processing (resize, crop, thumbnail)
 - **Keamanan** — CSRF protection, security headers
-- **CLI setup wizard** — satu perintah curl untuk project baru
+- **CLI** — `goigniter new myapp` membuat project siap jalan, lengkap dengan login dan panel admin
 - **Skill migrasi agentic** — migrasi CodeIgniter 3 dengan AI agent
 
 ## Struktur MVC

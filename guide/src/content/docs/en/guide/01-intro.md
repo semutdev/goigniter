@@ -43,7 +43,7 @@ Many Go frameworks follow patterns that feel foreign if you come from PHP, Pytho
 - **Middleware pipeline** — global, group, and controller-level middleware
 - **File upload** — with validation and image processing (resize, crop, thumbnail)
 - **Security features** — CSRF protection, security headers, encrypted sessions
-- **CLI setup wizard** — `curl` one-liner to scaffold a new project
+- **CLI** — `goigniter new myapp` creates a ready-to-run project with login and an admin panel
 - **Agentic migration skill** — migrate CodeIgniter 3 projects to Goigniter with AI assistance
 
 ## Who Is It For?

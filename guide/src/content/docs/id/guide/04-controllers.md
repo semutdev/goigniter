@@ -56,9 +56,11 @@ Route digenerate otomatis dari nama controller dan method.
 | Method | HTTP Methods | URL Pattern |
 |--------|--------------|-------------|
 | `Index()` | GET, POST | `/{controller}` |
-| `Store()` | POST | `/{controller}/store` |
 | `Create()` | GET, POST | `/{controller}/create` |
+| `Store()`, `Save()`, `Insert()`, `Update()`, `Delete()`, `Destroy()`, `Remove()` | POST | `/{controller}/{method}` |
 | Method lainnya | GET, POST | `/{controller}/{method}` |
+
+Method yang mengubah data hanya menerima POST, supaya tidak bisa dipicu lewat link biasa atau tag `<img>`. Aturan ini berlaku untuk kata kerja di atas dan nama yang diawali kata kerja itu, misalnya `DeleteAll()` atau `UpdateProfile()` (tapi tidak `Deleted()`). Gunakan `AllowedMethods()` untuk mengubahnya.
 
 ## Mengontrol HTTP Methods
 
@@ -77,6 +79,8 @@ func (a *Auth) AllowedMethods() map[string][]string {
     }
 }
 ```
+
+Method yang ada di `AllowedMethods()` hanya menerima HTTP method yang kamu tulis. Method yang tidak disebut tetap memakai default dari tabel di atas.
 
 ## Custom Route Patterns
 
