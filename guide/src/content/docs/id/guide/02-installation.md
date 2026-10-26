@@ -30,8 +30,22 @@ Admin account created: admin@admin.com / 3f9c2a7b1e04d6c8a2 (shown only once, ch
 
 Tabel dibuat otomatis saat aplikasi start. Tidak ada langkah migrasi atau seeding terpisah.
 
-:::tip[`goigniter: command not found`?]
-`go install` menaruh binary di `$(go env GOPATH)/bin` (di Windows `%USERPROFILE%\go\bin`). Tambahkan folder itu ke `PATH`, atau jalankan CLI tanpa install:
+:::tip[`goigniter` tidak ditemukan atau tidak dikenali?]
+`go install` menaruh binary di `$(go env GOPATH)/bin` (di Windows biasanya `%USERPROFILE%\go\bin`), dan folder itu belum tentu ada di `PATH`. Tambahkan sekali saja, lalu buka terminal baru.
+
+Windows (PowerShell):
+
+```powershell
+[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ";$(go env GOPATH)\bin", 'User')
+```
+
+macOS / Linux (tambahkan baris ini ke `~/.bashrc` atau `~/.zshrc`):
+
+```bash
+export PATH="$PATH:$(go env GOPATH)/bin"
+```
+
+Atau jalankan CLI tanpa install:
 
 ```bash
 go run github.com/semutdev/goigniter/cmd/goigniter@latest new myapp

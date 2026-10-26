@@ -30,8 +30,22 @@ Admin account created: admin@admin.com / 3f9c2a7b1e04d6c8a2 (shown only once, ch
 
 Tables are created automatically on startup. There is no separate migration or seeding step.
 
-:::tip[`goigniter: command not found`?]
-`go install` puts the binary in `$(go env GOPATH)/bin` (on Windows `%USERPROFILE%\go\bin`). Add that folder to your `PATH`, or run the CLI without installing it:
+:::tip[`goigniter` not found or not recognized?]
+`go install` puts the binary in `$(go env GOPATH)/bin` (on Windows usually `%USERPROFILE%\go\bin`), and that folder is not always on your `PATH`. Add it once, then open a new terminal.
+
+Windows (PowerShell):
+
+```powershell
+[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ";$(go env GOPATH)\bin", 'User')
+```
+
+macOS / Linux (add the line to `~/.bashrc` or `~/.zshrc`):
+
+```bash
+export PATH="$PATH:$(go env GOPATH)/bin"
+```
+
+Or run the CLI without installing it:
 
 ```bash
 go run github.com/semutdev/goigniter/cmd/goigniter@latest new myapp
