@@ -1,136 +1,160 @@
 ---
 title: Query Builder
-description: Membangun SQL query dengan method chaining di Goigniter.
+description: Membangun SQL query dengan method chaining bergaya CodeIgniter 3 di Goigniter.
 sidebar:
   order: 8
 ---
 
-GORM menyediakan query builder yang fluent. Halaman ini mencakup pattern query umum.
+Goigniter menyediakan Query Builder ringan bergaya CodeIgniter 3 (`system/libraries/database`). Halaman ini mencakup pattern query umum.
 
 ## Query Dasar
 
 ```go
-import "goigniter/config"
+import "myapp/application/config"
 
+var products []models.Product
 var product models.Product
 
-config.DB.First(&product)              // Record pertama
-config.DB.Last(&product)               // Record terakhir
-config.DB.Take(&product)               // Record acak
+// Ambil semua baris ke slice of struct
+err := config.DB.Table("products").Get(&products)
+
+// Ambil baris pertama ke struct (mengembalikan sql.ErrNoRows jika kosong)
+err := config.DB.Table("products").First(&product)
+
+// Ambil hasil sebagai []map[string]any atau map[string]any
+rows, err := config.DB.Table("products").GetMap()
+row, err := config.DB.Table("products").Where("id", 1).FirstMap()
 ```
 
 ## Conditions
 
 ```go
 // WHERE name = 'Coffee'
-config.DB.Where("name = ?", "Coffee").First(&product)
+config.DB.Table("products").Where("name", "Coffee").First(&product)
 
 // WHERE price > 100
-config.DB.Where("price > ?", 100).Find(&products)
+config.DB.Table("products").Where("price", ">", 100).Get(&products)
 
 // WHERE name LIKE '%coffee%'
-config.DB.Where("name LIKE ?", "%coffee%").Find(&products)
+config.DB.Table("products").Where("name", "LIKE", "%coffee%").Get(&products)
 
-// WHERE category_id IN (1,2,3)
-config.DB.Where("category_id IN ?", []int{1, 2, 3}).Find(&products)
+// OR WHERE
+config.DB.Table("products").
+	Where("category_id", 1).
+	OrWhere("category_id", 2).
+	Get(&products)
+
+// WHERE category_id IN (1, 2, 3)
+config.DB.Table("products").WhereIn("category_id", []int{1, 2, 3}).Get(&products)
+config.DB.Table("products").WhereNotIn("category_id", []int{4, 5}).Get(&products)
+
+// IS NULL / IS NOT NULL
+config.DB.Table("products").WhereNull("deleted_at").Get(&products)
+config.DB.Table("products").WhereNotNull("published_at").Get(&products)
+
+// Raw WHERE dengan parameter binding
+config.DB.Table("products").WhereRaw("price > ? AND stock > ?", 50, 0).Get(&products)
 ```
 
 ## Select
 
 ```go
-config.DB.Select("name, price").Find(&products)
-config.DB.Select([]string{"name", "price"}).Find(&products)
+config.DB.Table("products").Select("id", "name", "price").Get(&products)
+
+// Raw expression (jangan pernah susun dari input user)
+config.DB.Table("products").SelectRaw("COUNT(*) AS total").GetMap()
 ```
 
 ## Joins
 
 ```go
 type Result struct {
-    Name  string
-    Price float64
-    CategoryName string
+	Name         string  `db:"name"`
+	Price        float64 `db:"price"`
+	CategoryName string  `db:"category_name"`
 }
 
 var results []Result
-config.DB.Model(&models.Product{}).
-    Select("products.name, products.price, categories.name as category_name").
-    Joins("left join categories on categories.id = products.category_id").
-    Scan(&results)
+err := config.DB.Table("products").
+	Select("products.name", "products.price", "categories.name AS category_name").
+	LeftJoin("categories", "categories.id", "=", "products.category_id").
+	Get(&results)
 ```
+
+Join yang didukung: `Join`, `LeftJoin`, `RightJoin`.
 
 ## Agregasi
 
 ```go
-type Stats struct {
-    TotalProducts int64
-    AveragePrice  float64
-}
-
-var stats Stats
-config.DB.Model(&models.Product{}).
-    Select("COUNT(*) as total_products, AVG(price) as average_price").
-    Scan(&stats)
+total, err := config.DB.Table("products").Count()
+sumPrice, err := config.DB.Table("products").Sum("price")
+avgPrice, err := config.DB.Table("products").Avg("price")
+minPrice, err := config.DB.Table("products").Min("price")
+maxPrice, err := config.DB.Table("products").Max("price")
 ```
 
 ## Group & Having
 
 ```go
-config.DB.Model(&models.Product{}).
-    Select("category_id, COUNT(*) as count").
-    Group("category_id").
-    Having("COUNT(*) > ?", 5).
-    Find(&results)
+rows, err := config.DB.Table("products").
+	SelectRaw("category_id, COUNT(*) AS count").
+	GroupBy("category_id").
+	Having("COUNT(*) > ?", 5).
+	GetMap()
+```
+
+## Insert, Update & Delete
+
+```go
+// Insert dengan map
+err := config.DB.Table("products").Insert(map[string]any{
+	"name":  "Coffee",
+	"price": 2.50,
+})
+
+// Insert dan ambil last insert ID
+id, err := config.DB.Table("products").InsertGetId(map[string]any{
+	"name":  "Tea",
+	"price": 2.00,
+})
+
+// Insert atau Update dari struct
+err := config.DB.Table("products").InsertStruct(&product)
+err := config.DB.Table("products").Where("id", id).UpdateStruct(&product)
+
+// Update & Delete wajib memiliki klausa WHERE (mengembalikan ErrNoWhere jika kosong)
+err := config.DB.Table("products").Where("id", id).Update(map[string]any{"price": 3.00})
+err := config.DB.Table("products").Where("id", id).Delete()
 ```
 
 ## Transaksi
 
 ```go
-err := config.DB.Transaction(func(tx *gorm.DB) error {
-    if err := tx.Create(&order).Error; err != nil {
-        return err
-    }
-    if err := tx.Create(&payment).Error; err != nil {
-        return err
-    }
-    return nil
+import "github.com/semutdev/goigniter/system/libraries/database"
+
+err := config.DB.Transaction(func(tx *database.DB) error {
+	if err := tx.Table("orders").Insert(orderData); err != nil {
+		return err
+	}
+	if err := tx.Table("payments").Insert(paymentData); err != nil {
+		return err
+	}
+	return nil
 })
 ```
 
-## Raw SQL
+## Raw SQL & Debugging
 
 ```go
+// Raw SELECT
 var products []models.Product
-config.DB.Raw("SELECT * FROM products WHERE price > ?", 100).Scan(&products)
-```
+err := config.DB.Query("SELECT * FROM products WHERE price > ?", 100).Get(&products)
 
-## Preloading (Eager Loading)
+// Raw EXEC (INSERT / UPDATE / DELETE / DDL)
+res, err := config.DB.Exec("UPDATE products SET stock = stock - 1 WHERE id = ?", 1)
 
-```go
-type Product struct {
-    ID       uint
-    Name     string
-    Category Category `gorm:"foreignKey:CategoryID"`
-}
-
-config.DB.Preload("Category").Find(&products)
-config.DB.Preload("Category", "active = ?", true).Find(&products)
-config.DB.Preload("Category.Translations").Find(&products)
-```
-
-## Scopes (Query Reusable)
-
-```go
-func ActiveProducts(db *gorm.DB) *gorm.DB {
-    return db.Where("status = ?", "active")
-}
-
-func PriceGreaterThan(min float64) func(db *gorm.DB) *gorm.DB {
-    return func(db *gorm.DB) *gorm.DB {
-        return db.Where("price > ?", min)
-    }
-}
-
-config.DB.Scopes(ActiveProducts, PriceGreaterThan(100)).Find(&products)
+// Lihat SQL SELECT yang dihasilkan
+sql := config.DB.Table("products").Where("price", ">", 100).OrderBy("id", "DESC").ToSQL()
 ```
 
 ---

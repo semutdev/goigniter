@@ -5,88 +5,138 @@ sidebar:
   order: 7
 ---
 
-Goigniter uses GORM for database access. SQLite and MySQL are supported out of the box.
+Goigniter uses a built-in CodeIgniter 3-style **Query Builder** (`system/libraries/database`) without an ORM. SQLite (pure Go, no CGO) and MySQL are supported out of the box.
 
 ## Configuration
 
-Set the `DB_DSN` environment variable in `.env`:
+Set `DB_DRIVER` and `DB_DSN` in `.env`:
 
 ```bash
-# .env
-DB_DSN="root:password@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local"
+# SQLite (default)
+DB_DRIVER=sqlite
+DB_DSN=./app.db
 APP_PORT=:8080
 ```
 
-For SQLite:
+For MySQL:
 
 ```bash
-DB_DSN="test.db"
+DB_DRIVER=mysql
+DB_DSN=root:password@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local
 ```
 
-The database connection is automatically initialized when the application starts.
-
-## Models
-
-Models are Go structs that represent database tables:
+Open and register the default database connection on startup (`application/config/database.go`):
 
 ```go
-// models/product.go
-package models
+package config
 
-import "time"
+import (
+	"log"
+	"os"
 
-type Product struct {
-    ID          uint      `gorm:"primaryKey"`
-    Name        string    `gorm:"size:255;not null"`
-    Price       float64   `gorm:"not null"`
-    Description string    `gorm:"type:text"`
-    CreatedAt   time.Time
-    UpdatedAt   time.Time
+	"github.com/semutdev/goigniter/system/libraries/database"
+	_ "github.com/semutdev/goigniter/system/libraries/database/drivers"
+)
+
+var DB *database.DB
+
+func ConnectDB() {
+	driver := os.Getenv("DB_DRIVER")
+	if driver == "" {
+		driver = "sqlite"
+	}
+	dsn := os.Getenv("DB_DSN")
+	if dsn == "" && driver == "sqlite" {
+		dsn = "./app.db"
+	}
+
+	db, err := database.Open(driver, dsn)
+	if err != nil {
+		log.Fatalf("Failed to connect to database: %v", err)
+	}
+	DB = db
+	database.SetDefault(db)
 }
 ```
 
-Tag rules:
-- `gorm:"primaryKey"` — primary key
-- `gorm:"size:255"` — maximum length
-- `gorm:"not null"` — required field
-- `gorm:"type:text"` — custom SQL type
-- `gorm:"uniqueIndex"` — unique constraint
+## Models
 
-## Auto Migration
-
-Models are auto-migrated on startup. Add models to the migration list in `main.go`:
+Models are plain Go structs mapped via `db` (or `json`) tags, paired with model query functions just like CodeIgniter 3:
 
 ```go
-config.DB.AutoMigrate(&models.Product{}, &models.User{})
+// application/models/product.go
+package models
+
+import "github.com/semutdev/goigniter/system/libraries/database"
+
+type Product struct {
+	ID          int64   `db:"id" json:"id"`
+	Name        string  `db:"name" json:"name"`
+	Price       float64 `db:"price" json:"price"`
+	Description string  `db:"description" json:"description"`
+	CreatedAt   int64   `db:"created_at" json:"created_at"`
+}
+
+func GetAllProducts(db *database.DB) ([]Product, error) {
+	var products []Product
+	err := db.Table("products").OrderBy("id", "DESC").Get(&products)
+	return products, err
+}
+
+func GetProductByID(db *database.DB, id int64) (*Product, error) {
+	var product Product
+	if err := db.Table("products").Where("id", id).First(&product); err != nil {
+		return nil, err
+	}
+	return &product, nil
+}
 ```
 
-This creates or updates tables to match the struct definitions.
+## Table Setup
+
+Create tables explicitly with SQL via `db.Exec(...)` (no hidden ORM auto-migration magic):
+
+```go
+_, err := db.Exec(`
+	CREATE TABLE IF NOT EXISTS products (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL,
+		price REAL NOT NULL,
+		description TEXT DEFAULT '',
+		created_at INTEGER NOT NULL DEFAULT 0
+	)
+`)
+```
 
 ## Basic Queries
 
 ```go
-import "goigniter/config"
+import "myapp/application/config"
 
 // Get all products
 var products []models.Product
-config.DB.Find(&products)
+err := config.DB.Table("products").Get(&products)
 
 // Get by ID
 var product models.Product
-config.DB.First(&product, id)
+err := config.DB.Table("products").Where("id", id).First(&product)
 
 // Get with condition
-config.DB.Where("price > ?", 100).Find(&products)
+err := config.DB.Table("products").Where("price", ">", 100).Get(&products)
 
-// Create
-product := models.Product{Name: "Coffee", Price: 2.50}
-config.DB.Create(&product)
+// Insert (map or struct)
+id, err := config.DB.Table("products").InsertGetId(map[string]any{
+	"name":  "Coffee",
+	"price": 2.50,
+})
 
-// Update
-config.DB.Model(&product).Update("Price", 3.00)
+// Update (WHERE is required)
+err := config.DB.Table("products").Where("id", id).Update(map[string]any{
+	"price": 3.00,
+})
 
-// Delete
-config.DB.Delete(&product)
+// Delete (WHERE is required)
+err := config.DB.Table("products").Where("id", id).Delete()
 ```
 
 ## Common Patterns
@@ -94,32 +144,29 @@ config.DB.Delete(&product)
 ### Pagination
 
 ```go
-func getProducts(page int, pageSize int) []models.Product {
-    var products []models.Product
-    offset := (page - 1) * pageSize
-    config.DB.Offset(offset).Limit(pageSize).Find(&products)
-    return products
+func getProducts(page, pageSize int) ([]models.Product, error) {
+	var products []models.Product
+	offset := (page - 1) * pageSize
+	err := config.DB.Table("products").
+		OrderBy("id", "DESC").
+		Limit(pageSize).
+		Offset(offset).
+		Get(&products)
+	return products, err
 }
 ```
 
 ### Ordering
 
 ```go
-config.DB.Order("created_at DESC").Find(&products)
-config.DB.Order("price ASC").Find(&products)
+config.DB.Table("products").OrderBy("created_at", "DESC").Get(&products)
+config.DB.Table("products").OrderBy("price", "ASC").Get(&products)
 ```
 
 ### Count
 
 ```go
-var count int64
-config.DB.Model(&models.Product{}).Where("price > ?", 100).Count(&count)
-```
-
-### First or Create
-
-```go
-config.DB.Where(models.Product{Name: "Coffee"}).FirstOrCreate(&product)
+count, err := config.DB.Table("products").Where("price", ">", 100).Count()
 ```
 
 ---

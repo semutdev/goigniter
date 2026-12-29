@@ -41,7 +41,7 @@ The skill follows a 6-phase workflow:
 | 1. Analyze | Scan the CI3 codebase structure |
 | 2. Plan | Map each CI3 component to Goigniter |
 | 3. Config | Migrate database, environment, and config |
-| 4. Models | Convert CI3 models to GORM models |
+| 4. Models | Convert CI3 models to plain Go structs & Query Builder functions |
 | 5. Controllers | Convert CI3 controllers with routes |
 | 6. Views | Convert PHP templates to Go templates |
 
@@ -63,12 +63,12 @@ The skill follows a 6-phase workflow:
 
 | CI3 | Goigniter |
 |-----|-----------|
-| `$this->db->get()` | `config.DB.Find()` |
-| `$this->db->get_where()` | `config.DB.Where().Find()` |
-| `$this->db->insert()` | `config.DB.Create()` |
-| `$this->db->update()` | `config.DB.Save()` |
-| `$this->db->delete()` | `config.DB.Delete()` |
-| `$this->db->query()` | `config.DB.Raw()` |
+| `$this->db->get()` | `config.DB.Table(...).Get()` |
+| `$this->db->get_where()` | `config.DB.Table(...).Where(...).Get()` |
+| `$this->db->insert()` | `config.DB.Table(...).Insert()` |
+| `$this->db->update()` | `config.DB.Table(...).Where(...).Update()` |
+| `$this->db->delete()` | `config.DB.Table(...).Where(...).Delete()` |
+| `$this->db->query()` | `config.DB.Query()` |
 
 ### Views
 

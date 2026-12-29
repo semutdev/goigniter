@@ -22,9 +22,9 @@ import (
 func main() {
 	godotenv.Load()
 
-	// Database: connect, create/update tables, create the admin on first run
+	// Database: connect, create tables if missing, create the admin on first run
 	config.ConnectDB()
-	if err := database.Setup(config.DB); err != nil {
+	if err := database.Setup(config.DB, config.Driver); err != nil {
 		log.Fatalf("Database setup failed: %v", err)
 	}
 

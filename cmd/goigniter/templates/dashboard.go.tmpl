@@ -18,8 +18,8 @@ type Dashboard struct {
 
 // Index displays the admin dashboard
 func (d *Dashboard) Index() error {
-	var userCount int64
-	if err := config.DB.Model(&models.User{}).Count(&userCount).Error; err != nil {
+	userCount, err := models.CountUsers(config.DB)
+	if err != nil {
 		return err
 	}
 

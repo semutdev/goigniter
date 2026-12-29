@@ -42,6 +42,9 @@ func TestScaffoldWritesProject(t *testing.T) {
 	if !strings.Contains(string(gomod), "module demo-app") || !strings.Contains(string(gomod), "github.com/semutdev/goigniter v9.9.9") {
 		t.Errorf("unexpected go.mod:\n%s", gomod)
 	}
+	if strings.Contains(string(gomod), "gorm") {
+		t.Errorf("go.mod should not depend on gorm:\n%s", gomod)
+	}
 
 	env, _ := os.ReadFile(filepath.Join(dir, ".env"))
 	if !regexp.MustCompile(`(?m)^APP_KEY=[0-9a-f]{64}$`).Match(env) {

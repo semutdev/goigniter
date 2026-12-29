@@ -1,47 +1,47 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents when working with code in this repository.
 
-## Build & Run Commands
+## Build & Test Commands
 
 ```bash
-# Run the application
-go run main.go
+# Run all tests
+go test ./...
 
-# Build the application
-go build -o goigniter
+# Run tests with race detector
+go test -race ./...
 
-# Download dependencies
-go mod tidy
+# Run CLI end-to-end test (short skips generated project build)
+go test -short ./cmd/goigniter/...
+
+# Run an example
+go run ./examples/simple
 ```
-
-## Environment Setup
-
-Create a `.env` file with:
-- `DB_DSN` - MySQL connection string (GORM DSN format)
-- `APP_PORT` - Server port (defaults to `:6789` if not set)
 
 ## Architecture
 
-This is a Go web application using the Echo framework with a CodeIgniter-inspired auto-routing system.
+GoIgniter is a lightweight Go web framework inspired by CodeIgniter 3, built on `net/http` stdlib with zero external HTTP dependencies and a built-in CI3-style Query Builder (no ORM).
 
-### Auto-Routing System (libs/autoroute.go)
+### Framework Layout (`system/`)
 
-The `AutoRoute` function uses reflection to automatically map URLs to controller methods:
-- URL pattern: `/:controller/:method` or `/:controller/:method/:id`
-- Controllers are registered in a map in `main.go`
-- Method names are title-cased from the URL (e.g., `/users/index` → `Users.Index()`)
+- `system/core/`: `Application`, radix-tree router (`internal/radix/`), `Context`, `Controller`, `Registry` (`AutoRoute`), `Version`
+- `system/middleware/`: `Logger`, `Recovery`, `CORS`, `CSRF`, `RateLimit`, `SecurityHeaders`, `Auth`
+- `system/libraries/database/`: CI3-style Query Builder (`DB`, `Builder`, `RawResult`), struct scanning via `db`/`json` tags, transactions, MySQL + pure-Go SQLite (`modernc.org/sqlite`) drivers
+- `system/libraries/session/`: HMAC-SHA256 signed + AES-256-GCM encrypted cookie sessions & flash messages
+- `system/libraries/upload/`: Secure file upload with MIME validation & image processing
+- `system/helpers/`: URL helpers, template funcs, debug helpers
 
-### Key Patterns
+### Project Generator (`cmd/goigniter/`)
 
-**Controllers** (`controllers/`): Struct-based controllers with methods that accept `echo.Context`. Register new controllers in the `registry` map in `main.go`.
+`goigniter new <name>` scaffolds a complete application from embedded templates (`cmd/goigniter/templates/`) using `system/core`, `system/libraries/database`, `system/libraries/session`, and HTMX.
 
-**Models** (`models/`): GORM models with auto-migration enabled in `main.go`.
+### Application Patterns (Starter & Generated Apps)
 
-**Views** (`views/`): Go HTML templates rendered via Echo's template system. Templates use `{{define "name"}}` blocks.
+- **Controllers** (`application/controllers/`): Embed `core.Controller` and register with `core.Register(...)`. `AutoRoute` maps `/:controller/:method` and `/:controller/:method/:id` via reflection, with optional `Routes()`, `AllowedMethods()`, and `MiddlewareFor()`.
+- **Models** (`application/models/`): Plain Go structs with `db` / `json` tags and query functions using `*database.DB` (`db.Table("...")`), following CodeIgniter 3 conventions.
+- **Views** (`application/views/`): Go `html/template` files rendered via `c.View(...)` with hot reload in development.
+- **Database** (`application/config/database.go`): Uses `database.Open(driver, dsn)` (`sqlite` or `mysql`) and `database.SetDefault(db)`.
 
-**Database**: Global `config.DB` instance (GORM with MySQL driver). Auto-migration runs on startup.
+## Roadmap
 
-### Frontend
-
-Uses HTMX for dynamic updates with template partials. Static files served from `/static` → `public/`.
+See [docs/roadmap-v1.md](./docs/roadmap-v1.md) for the active milestone plan toward `v1.0.0`.

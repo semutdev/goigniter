@@ -9,7 +9,7 @@
 
 | Milestone | Fokus | Target Utama |
 |---|---|---|
-| **`v0.5.0`** | Core App Essentials & CI Hygiene | Validation, Pagination, Central Config/Env, GitHub Actions CI, sinkronisasi `CLAUDE.md` |
+| **`v0.5.0`** | Core App Essentials & CI Hygiene | Validation, Pagination, Central Config/Env, **Query Builder Hardening**, GitHub Actions CI, sinkronisasi `CLAUDE.md` |
 | **`v0.6.0`** | Database Maturity & CLI Tooling | Migration system, PostgreSQL driver, CLI `migrate` & `make:*`, update template `goigniter new` |
 | **`v0.7.0`** | Production Readiness | Graceful shutdown, centralized error handler, structured logger, Email (SMTP), Cache (Memory/File) |
 | **`v1.0.0`** | API Freeze & Stable Release | Audit & freeze public API, test `-race` & benchmark, sinkronisasi `starter/` + `examples/` + `guide/`, `CHANGELOG.md` |
@@ -20,8 +20,12 @@ Untuk menjaga fokus rilis `v1.0.0`, fitur berikut sengaja ditunda ke pasca-`1.0`
 - Profiler toolbar & benchmark library
 - i18n / multi-language helper
 - Captcha, Zip/Archive, FTP, Calendar library
-- Full ORM (relasi `HasMany`/`BelongsTo` & eager loading)
 - WebSocket / SSE & built-in task scheduler / cron
+- ORM (GoIgniter tetap berpegang pada CI3-style Query Builder + `db.Query()` raw SQL)
+
+### Prinsip Desain: No ORM by Design
+
+GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Query Builder (`db.Table(...)`) dan raw SQL (`db.Query()` / `db.Exec()`). Bagi yang butuh tool lain, `db.Conn()` mengembalikan `*sql.DB` sehingga sqlx, sqlc, atau library lain tetap bisa dipakai berdampingan.
 
 ---
 
@@ -37,14 +41,15 @@ Untuk menjaga fokus rilis `v1.0.0`, fitur berikut sengaja ditunda ke pasca-`1.0`
 - **Acceptance Criteria:**
   - Workflow CI hijau di GitHub Actions pada branch `main` dan PR.
 
-### Issue 1.2: Sinkronisasi Dokumentasi Internal (`CLAUDE.md`)
+### Issue 1.2: Sinkronisasi Dokumentasi Internal & Guide Database
 - **Labels:** `type:docs`, `priority:medium`, `milestone:v0.5.0`
-- **Goal:** Menyelaraskan `CLAUDE.md` dengan arsitektur aktual (`net/http` stdlib + query builder sendiri, bukan Echo + GORM).
+- **Goal:** Memastikan seluruh docs (`CLAUDE.md`, `guide/`) konsisten memakai `net/http` stdlib dan CI3-style Query Builder (`system/libraries/database`).
 - **Tasks:**
-  - [ ] Update deskripsi arsitektur, struktur folder (`system/`, `cmd/goigniter/`, `starter/`), dan perintah build/test di `CLAUDE.md`
-  - [ ] Referensikan `docs/roadmap-v1.md` agar contributor/agent tahu target milestone aktif
+  - [x] Update `CLAUDE.md` agar sesuai arsitektur aktual (`net/http` + Query Builder)
+  - [x] Hapus GORM dari generator `cmd/goigniter/templates/` dan `guide/`
+  - [x] Referensikan `docs/roadmap-v1.md` di `README.md` bila diperlukan
 - **Acceptance Criteria:**
-  - Tidak ada referensi usang ke Echo/GORM untuk core framework di `CLAUDE.md`.
+  - Tidak ada referensi ke Echo/GORM di generator maupun panduan aktif.
 
 ### Issue 1.3: Form & Request Validation Library
 - **Labels:** `type:feat`, `area:validation`, `priority:high`, `milestone:v0.5.0`
@@ -81,6 +86,29 @@ Untuk menjaga fokus rilis `v1.0.0`, fitur berikut sengaja ditunda ke pasca-`1.0`
   - [ ] Tulis unit test parsing `.env`, fallback default, dan override environment variable OS
 - **Acceptance Criteria:**
   - Aplikasi yang digenerate dan contoh utama tidak lagi perlu menulis parser `.env` manual masing-masing.
+
+### Issue 1.6: Query Builder Hardening & CI3 Parity
+- **Labels:** `type:fix`, `type:feat`, `area:database`, `priority:high`, `milestone:v0.5.0`
+- **Goal:** Karena GoIgniter tidak memakai ORM, Query Builder adalah satu-satunya lapisan data utama dan harus aman, benar, dan lengkap setara CI3.
+- **Tasks (Bug Fix):**
+  - [ ] Hapus atau amankan field `lastError` di `DB` (`system/libraries/database/database.go`) yang ditulis bersamaan oleh banyak request pada `defaultDB` (potensi data race)
+  - [ ] Perbaiki `First()` agar tidak menghasilkan `... OFFSET n LIMIT 1` (SQL tidak valid) saat `Offset()` dipakai tanpa `Limit()`
+  - [ ] Perbaiki `Count()` saat ada `GroupBy()` agar menghitung jumlah grup (mis. via subquery `SELECT COUNT(*) FROM (...)`)
+  - [ ] Pastikan `InsertStruct`/`UpdateStruct` mendukung embedded struct dan bisa melewati kolom `id` / zero-value sesuai opsi
+- **Tasks (Fitur Setara CI3):**
+  - [ ] `Like` / `OrLike` / `NotLike` (posisi wildcard `before` / `after` / `both`, setara `$this->db->like()`)
+  - [ ] `WhereBetween` / `WhereNotBetween`
+  - [ ] Where bersarang / grouping kondisi (setara `group_start()` / `group_end()`), mis. `WhereGroup(func(q *Builder) { ... })`
+  - [ ] `InsertBatch` / `UpdateBatch` (setara `insert_batch()` / `update_batch()`)
+  - [ ] `Increment` / `Decrement` kolom secara atomik
+  - [ ] `Distinct()` dan `Exists()`
+  - [ ] Helper generic type-safe opsional, mis. `database.GetAll[T](b)` dan `database.FirstOf[T](b)`
+- **Tasks (Test & Docs):**
+  - [ ] Unit test untuk setiap bug fix dan fitur baru (SQLite `:memory:`), termasuk test konkurensi dengan `go test -race`
+  - [ ] Update `guide/` (EN & ID) halaman Query Builder dan `skills/ci3-to-goigniter/references/mapping-cheatsheet.md`
+- **Acceptance Criteria:**
+  - `go test -race ./system/libraries/database/...` hijau, dan seluruh method Query Builder CI3 yang umum dipakai punya padanan di GoIgniter.
+- **Catatan:** Dukungan placeholder per-dialect (`$1, $2` untuk PostgreSQL) dan `RETURNING id` dikerjakan di Issue 2.2.
 
 ---
 

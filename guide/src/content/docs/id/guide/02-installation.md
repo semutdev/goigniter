@@ -70,7 +70,7 @@ myapp/
 │   ├── config/         # Koneksi database
 │   ├── controllers/    # Controller kamu (admin/ berisi panel admin)
 │   ├── libs/           # Kode bersama, mis. autentikasi
-│   ├── models/         # Model GORM
+│   ├── models/         # Model & query database (Query Builder)
 │   └── views/          # Template HTML
 ├── database/           # Setup tabel dan data awal
 ├── public/             # File statis, disajikan di /static/

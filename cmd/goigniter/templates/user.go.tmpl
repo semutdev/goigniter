@@ -3,19 +3,20 @@ package models
 import (
 	"time"
 
+	"github.com/semutdev/goigniter/system/libraries/database"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type User struct {
-	ID        uint           `gorm:"primaryKey" json:"id"`
-	Email     string         `gorm:"uniqueIndex;size:255;not null" json:"email"`
-	Password  string         `gorm:"size:255;not null" json:"-"`
-	FirstName string         `gorm:"size:100" json:"first_name"`
-	LastName  string         `gorm:"size:100" json:"last_name"`
-	Role      string         `gorm:"size:20;default:user" json:"role"`
-	IsActive  bool           `gorm:"default:true" json:"is_active"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
+	ID        int64  `db:"id" json:"id"`
+	Email     string `db:"email" json:"email"`
+	Password  string `db:"password" json:"-"`
+	FirstName string `db:"first_name" json:"first_name"`
+	LastName  string `db:"last_name" json:"last_name"`
+	Role      string `db:"role" json:"role"`
+	IsActive  bool   `db:"is_active" json:"is_active"`
+	CreatedAt int64  `db:"created_at" json:"created_at"`
+	UpdatedAt int64  `db:"updated_at" json:"updated_at"`
 }
 
 func (u *User) FullName() string {
@@ -41,4 +42,77 @@ func (u *User) CheckPassword(password string) bool {
 
 func (u *User) IsAdmin() bool {
 	return u.Role == "admin"
+}
+
+func FindUserByID(db *database.DB, id int64) (*User, error) {
+	var user User
+	if err := db.Table("users").Where("id", id).First(&user); err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func FindUserByEmail(db *database.DB, email string) (*User, error) {
+	var user User
+	if err := db.Table("users").Where("email", email).First(&user); err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func CountUsers(db *database.DB) (int64, error) {
+	return db.Table("users").Count()
+}
+
+func ListUsers(db *database.DB, limit, offset int) ([]User, error) {
+	var users []User
+	err := db.Table("users").
+		OrderBy("id", "ASC").
+		Limit(limit).
+		Offset(offset).
+		Get(&users)
+	return users, err
+}
+
+func CreateUser(db *database.DB, user *User) error {
+	now := time.Now().Unix()
+	if user.CreatedAt == 0 {
+		user.CreatedAt = now
+	}
+	user.UpdatedAt = now
+
+	id, err := db.Table("users").InsertGetId(map[string]any{
+		"email":      user.Email,
+		"password":   user.Password,
+		"first_name": user.FirstName,
+		"last_name":  user.LastName,
+		"role":       user.Role,
+		"is_active":  user.IsActive,
+		"created_at": user.CreatedAt,
+		"updated_at": user.UpdatedAt,
+	})
+	if err != nil {
+		return err
+	}
+	user.ID = id
+	return nil
+}
+
+func UpdateUser(db *database.DB, user *User) error {
+	user.UpdatedAt = time.Now().Unix()
+	return db.Table("users").
+		Where("id", user.ID).
+		Update(map[string]any{
+			"email":      user.Email,
+			"password":   user.Password,
+			"first_name": user.FirstName,
+			"last_name":  user.LastName,
+			"role":       user.Role,
+			"is_active":  user.IsActive,
+			"updated_at": user.UpdatedAt,
+		})
+}
+
+func DeleteUser(db *database.DB, id int64) error {
+	return db.Table("users").Where("id", id).Delete()
 }

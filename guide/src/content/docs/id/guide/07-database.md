@@ -5,77 +5,138 @@ sidebar:
   order: 7
 ---
 
-Goigniter menggunakan GORM untuk akses database. SQLite dan MySQL didukung langsung.
+Goigniter menggunakan **Query Builder** bawaan bergaya CodeIgniter 3 (`system/libraries/database`) tanpa ORM. SQLite (pure Go, tanpa CGO) dan MySQL didukung langsung.
 
 ## Konfigurasi
 
-Set environment variable `DB_DSN` di `.env`:
+Set `DB_DRIVER` dan `DB_DSN` di `.env`:
 
 ```bash
-# .env
-DB_DSN="root:password@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local"
+# SQLite (default)
+DB_DRIVER=sqlite
+DB_DSN=./app.db
 APP_PORT=:8080
 ```
 
-Untuk SQLite:
+Untuk MySQL:
 
 ```bash
-DB_DSN="test.db"
+DB_DRIVER=mysql
+DB_DSN=root:password@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local
+```
+
+Buka koneksi database saat startup (`application/config/database.go`):
+
+```go
+package config
+
+import (
+	"log"
+	"os"
+
+	"github.com/semutdev/goigniter/system/libraries/database"
+	_ "github.com/semutdev/goigniter/system/libraries/database/drivers"
+)
+
+var DB *database.DB
+
+func ConnectDB() {
+	driver := os.Getenv("DB_DRIVER")
+	if driver == "" {
+		driver = "sqlite"
+	}
+	dsn := os.Getenv("DB_DSN")
+	if dsn == "" && driver == "sqlite" {
+		dsn = "./app.db"
+	}
+
+	db, err := database.Open(driver, dsn)
+	if err != nil {
+		log.Fatalf("Failed to connect to database: %v", err)
+	}
+	DB = db
+	database.SetDefault(db)
+}
 ```
 
 ## Models
 
-Model adalah struct Go yang merepresentasikan tabel database:
+Model adalah struct Go biasa yang dipetakan melalui tag `db` (atau `json`), dipasangkan dengan fungsi query bergaya CodeIgniter 3:
 
 ```go
-// models/product.go
+// application/models/product.go
 package models
 
-import "time"
+import "github.com/semutdev/goigniter/system/libraries/database"
 
 type Product struct {
-    ID          uint      `gorm:"primaryKey"`
-    Name        string    `gorm:"size:255;not null"`
-    Price       float64   `gorm:"not null"`
-    Description string    `gorm:"type:text"`
-    CreatedAt   time.Time
-    UpdatedAt   time.Time
+	ID          int64   `db:"id" json:"id"`
+	Name        string  `db:"name" json:"name"`
+	Price       float64 `db:"price" json:"price"`
+	Description string  `db:"description" json:"description"`
+	CreatedAt   int64   `db:"created_at" json:"created_at"`
+}
+
+func GetAllProducts(db *database.DB) ([]Product, error) {
+	var products []Product
+	err := db.Table("products").OrderBy("id", "DESC").Get(&products)
+	return products, err
+}
+
+func GetProductByID(db *database.DB, id int64) (*Product, error) {
+	var product Product
+	if err := db.Table("products").Where("id", id).First(&product); err != nil {
+		return nil, err
+	}
+	return &product, nil
 }
 ```
 
-## Auto Migration
+## Setup Tabel
 
-Model di-migrasi otomatis saat startup:
+Buat tabel secara eksplisit menggunakan SQL lewat `db.Exec(...)` (tanpa auto-migration tersembunyi dari ORM):
 
 ```go
-config.DB.AutoMigrate(&models.Product{}, &models.User{})
+_, err := db.Exec(`
+	CREATE TABLE IF NOT EXISTS products (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL,
+		price REAL NOT NULL,
+		description TEXT DEFAULT '',
+		created_at INTEGER NOT NULL DEFAULT 0
+	)
+`)
 ```
 
 ## Query Dasar
 
 ```go
-import "goigniter/config"
+import "myapp/application/config"
 
 // Ambil semua produk
 var products []models.Product
-config.DB.Find(&products)
+err := config.DB.Table("products").Get(&products)
 
 // Ambil by ID
 var product models.Product
-config.DB.First(&product, id)
+err := config.DB.Table("products").Where("id", id).First(&product)
 
 // Ambil dengan kondisi
-config.DB.Where("price > ?", 100).Find(&products)
+err := config.DB.Table("products").Where("price", ">", 100).Get(&products)
 
-// Buat
-product := models.Product{Name: "Coffee", Price: 2.50}
-config.DB.Create(&product)
+// Insert (map atau struct)
+id, err := config.DB.Table("products").InsertGetId(map[string]any{
+	"name":  "Coffee",
+	"price": 2.50,
+})
 
-// Update
-config.DB.Model(&product).Update("Price", 3.00)
+// Update (wajib ada WHERE)
+err := config.DB.Table("products").Where("id", id).Update(map[string]any{
+	"price": 3.00,
+})
 
-// Hapus
-config.DB.Delete(&product)
+// Hapus (wajib ada WHERE)
+err := config.DB.Table("products").Where("id", id).Delete()
 ```
 
 ## Pattern Umum
@@ -83,25 +144,28 @@ config.DB.Delete(&product)
 ### Pagination
 
 ```go
-func getProducts(page int, pageSize int) []models.Product {
-    var products []models.Product
-    offset := (page - 1) * pageSize
-    config.DB.Offset(offset).Limit(pageSize).Find(&products)
-    return products
+func getProducts(page, pageSize int) ([]models.Product, error) {
+	var products []models.Product
+	offset := (page - 1) * pageSize
+	err := config.DB.Table("products").
+		OrderBy("id", "DESC").
+		Limit(pageSize).
+		Offset(offset).
+		Get(&products)
+	return products, err
 }
 ```
 
 ### Ordering
 
 ```go
-config.DB.Order("created_at DESC").Find(&products)
+config.DB.Table("products").OrderBy("created_at", "DESC").Get(&products)
 ```
 
 ### Count
 
 ```go
-var count int64
-config.DB.Model(&models.Product{}).Where("price > ?", 100).Count(&count)
+count, err := config.DB.Table("products").Where("price", ">", 100).Count()
 ```
 
 ---

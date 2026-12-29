@@ -22,8 +22,8 @@ var (
 
 // Login checks the credentials and returns the user.
 func Login(email, password string) (*models.User, error) {
-	var user models.User
-	if err := config.DB.Where(&models.User{Email: email}).First(&user).Error; err != nil {
+	user, err := models.FindUserByEmail(config.DB, email)
+	if err != nil {
 		return nil, ErrInvalidCredentials
 	}
 	// Check the password before the status, so inactive accounts cannot be
@@ -34,13 +34,13 @@ func Login(email, password string) (*models.User, error) {
 	if !user.IsActive {
 		return nil, ErrUserInactive
 	}
-	return &user, nil
+	return user, nil
 }
 
 // SetSession logs the user in.
 func SetSession(c *core.Context, user *models.User) error {
 	sess := session.Get(c)
-	sess.Set(sessionKeyUserID, user.ID)
+	sess.Set(sessionKeyUserID, int(user.ID))
 	return sess.Save(c)
 }
 
@@ -61,12 +61,12 @@ func GetCurrentUser(c *core.Context) *models.User {
 		return nil
 	}
 
-	var user models.User
-	if err := config.DB.First(&user, id).Error; err != nil || !user.IsActive {
+	user, err := models.FindUserByID(config.DB, int64(id))
+	if err != nil || !user.IsActive {
 		return nil
 	}
-	c.Set(contextKeyCurrent, &user)
-	return &user
+	c.Set(contextKeyCurrent, user)
+	return user
 }
 
 // CreateUser creates an active user with a hashed password.
@@ -81,7 +81,7 @@ func CreateUser(email, password, firstName, lastName, role string) (*models.User
 	if err := user.SetPassword(password); err != nil {
 		return nil, err
 	}
-	if err := config.DB.Create(user).Error; err != nil {
+	if err := models.CreateUser(config.DB, user); err != nil {
 		return nil, err
 	}
 	return user, nil

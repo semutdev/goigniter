@@ -3,32 +3,45 @@ package models
 import (
 	"time"
 
-	"gorm.io/gorm"
+	"github.com/semutdev/goigniter/system/libraries/database"
 )
 
 type Setting struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	Key       string    `gorm:"uniqueIndex;size:100;not null" json:"key"`
-	Value     string    `gorm:"type:text" json:"value"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        int64  `db:"id" json:"id"`
+	Key       string `db:"setting_key" json:"key"`
+	Value     string `db:"setting_value" json:"value"`
+	CreatedAt int64  `db:"created_at" json:"created_at"`
+	UpdatedAt int64  `db:"updated_at" json:"updated_at"`
 }
 
 // GetSetting returns the value of a setting, or "" if it does not exist.
-func GetSetting(db *gorm.DB, key string) string {
+func GetSetting(db *database.DB, key string) string {
 	var setting Setting
-	if err := db.Where(&Setting{Key: key}).First(&setting).Error; err != nil {
+	if err := db.Table("settings").Where("setting_key", key).First(&setting); err != nil {
 		return ""
 	}
 	return setting.Value
 }
 
 // SetSetting creates or updates a setting.
-func SetSetting(db *gorm.DB, key, value string) error {
-	var setting Setting
-	if err := db.Where(&Setting{Key: key}).FirstOrInit(&setting).Error; err != nil {
+func SetSetting(db *database.DB, key, value string) error {
+	now := time.Now().Unix()
+	count, err := db.Table("settings").Where("setting_key", key).Count()
+	if err != nil {
 		return err
 	}
-	setting.Value = value
-	return db.Save(&setting).Error
+	if count == 0 {
+		return db.Table("settings").Insert(map[string]any{
+			"setting_key":   key,
+			"setting_value": value,
+			"created_at":    now,
+			"updated_at":    now,
+		})
+	}
+	return db.Table("settings").
+		Where("setting_key", key).
+		Update(map[string]any{
+			"setting_value": value,
+			"updated_at":    now,
+		})
 }

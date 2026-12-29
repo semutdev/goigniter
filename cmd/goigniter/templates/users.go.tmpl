@@ -36,12 +36,12 @@ func (u *Users) Index() error {
 		page = 1
 	}
 
-	var users []models.User
-	var total int64
-	if err := config.DB.Model(&models.User{}).Count(&total).Error; err != nil {
+	total, err := models.CountUsers(config.DB)
+	if err != nil {
 		return err
 	}
-	if err := config.DB.Order("id").Offset((page - 1) * usersPerPage).Limit(usersPerPage).Find(&users).Error; err != nil {
+	users, err := models.ListUsers(config.DB, usersPerPage, (page-1)*usersPerPage)
+	if err != nil {
 		return err
 	}
 
@@ -105,7 +105,7 @@ func (u *Users) Update() error {
 		}
 	}
 
-	if err := config.DB.Save(editUser).Error; err != nil {
+	if err := models.UpdateUser(config.DB, editUser); err != nil {
 		return u.showForm("Edit User", editUser, "Failed to save user: "+err.Error())
 	}
 	return u.Ctx.Redirect(http.StatusFound, "/admin/users")
@@ -121,7 +121,7 @@ func (u *Users) Delete() error {
 		return u.Ctx.String(http.StatusBadRequest, "You cannot delete your own account")
 	}
 
-	if err := config.DB.Delete(editUser).Error; err != nil {
+	if err := models.DeleteUser(config.DB, editUser.ID); err != nil {
 		return err
 	}
 
@@ -134,15 +134,15 @@ func (u *Users) Delete() error {
 
 // findUser loads the user named by the :id route parameter.
 func (u *Users) findUser() (*models.User, bool) {
-	id, err := strconv.Atoi(u.Ctx.Param("id"))
+	id, err := strconv.ParseInt(u.Ctx.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
 		return nil, false
 	}
-	var user models.User
-	if err := config.DB.First(&user, id).Error; err != nil {
+	user, err := models.FindUserByID(config.DB, id)
+	if err != nil {
 		return nil, false
 	}
-	return &user, true
+	return user, true
 }
 
 // formUser copies the submitted fields into user.

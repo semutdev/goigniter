@@ -41,7 +41,7 @@ Skill mengikuti 6 fase:
 | 1. Analyze | Scan struktur kode CI3 |
 | 2. Plan | Petakan setiap komponen CI3 ke Goigniter |
 | 3. Config | Migrasi database, environment, dan konfigurasi |
-| 4. Models | Konversi model CI3 ke GORM models |
+| 4. Models | Konversi model CI3 ke struct Go biasa & fungsi Query Builder |
 | 5. Controllers | Konversi controller CI3 dengan routes |
 | 6. Views | Konversi template PHP ke Go templates |
 
@@ -62,12 +62,12 @@ Skill mengikuti 6 fase:
 
 | CI3 | Goigniter |
 |-----|-----------|
-| `$this->db->get()` | `config.DB.Find()` |
-| `$this->db->get_where()` | `config.DB.Where().Find()` |
-| `$this->db->insert()` | `config.DB.Create()` |
-| `$this->db->update()` | `config.DB.Save()` |
-| `$this->db->delete()` | `config.DB.Delete()` |
-| `$this->db->query()` | `config.DB.Raw()` |
+| `$this->db->get()` | `config.DB.Table(...).Get()` |
+| `$this->db->get_where()` | `config.DB.Table(...).Where(...).Get()` |
+| `$this->db->insert()` | `config.DB.Table(...).Insert()` |
+| `$this->db->update()` | `config.DB.Table(...).Where(...).Update()` |
+| `$this->db->delete()` | `config.DB.Table(...).Where(...).Delete()` |
+| `$this->db->query()` | `config.DB.Query()` |
 
 ### Views
 

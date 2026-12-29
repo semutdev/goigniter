@@ -107,12 +107,13 @@ func main() {
 | `examples/autoroute` | Controller auto-routing | `go run examples/autoroute/main.go` |
 | `examples/views` | Template rendering | `cd examples/views && go run main.go` |
 | `examples/database` | Query builder (SQLite) | `go run examples/database/main.go` |
-| `examples/full-crud` | Full CRUD with database (GORM) | `cd examples/full-crud && go run main.go` |
+| `examples/full-crud` | Full CRUD with database (Query Builder) | `cd examples/full-crud && go run main.go` |
 
 ## Documentation
 
 - [Examples](./examples/) - Usage patterns
 - [Security Guide](./docs/security.md) - Security best practices
+- [v1.0.0 Roadmap](./docs/roadmap-v1.md) - Milestone & issue plan
 
 ## Project Structure
 

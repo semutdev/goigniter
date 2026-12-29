@@ -70,7 +70,7 @@ myapp/
 │   ├── config/         # Database connection
 │   ├── controllers/    # Your controllers (admin/ holds the admin panel)
 │   ├── libs/           # Shared code, e.g. authentication
-│   ├── models/         # GORM models
+│   ├── models/         # Models & database queries (Query Builder)
 │   └── views/          # HTML templates
 ├── database/           # Table setup and first-run data
 ├── public/             # Static files, served at /static/
