@@ -26,16 +26,19 @@ GoIgniter is a lightweight Go web framework inspired by CodeIgniter 3, built on 
 
 - `system/core/`: `Application`, `Config` & `.env` loader (`config.go`), radix-tree router (`internal/radix/`), `Context` (including `BindForm`, `BindAndValidate`, `ValidateForm`), `Controller`, `Registry` (`AutoRoute`), `Version`
 - `system/middleware/`: `Logger`, `Recovery`, `CORS`, `CSRF`, `RateLimit`, `SecurityHeaders`, `Auth`
-- `system/libraries/database/`: CI3-style Query Builder (`DB`, `Builder`, `RawResult`, `Paginate`, `Like`, `WhereGroup`, `InsertBatch`, `UpdateBatch`), struct scanning via `db`/`json` tags, transactions, MySQL + pure-Go SQLite (`modernc.org/sqlite`) drivers
+- `system/libraries/database/`: CI3-style Query Builder (`DB`, `Builder`, `RawResult`, `Paginate`, `Like`, `WhereGroup`, `InsertBatch`, `UpdateBatch`), struct scanning via `db`/`json` tags, transactions, pure-Go SQLite (`modernc.org/sqlite`), MySQL (`go-sql-driver/mysql`), and PostgreSQL (`lib/pq` with `$1, $2` placeholder rebinding & `RETURNING id`) drivers
+- `system/libraries/migration/`: Versioned database schema migrations (`Up`, `Rollback`, `RollbackSteps`, `Reset`, `Refresh`, `Status`) supporting SQL files, `embed.FS`, and programmatic Go callbacks
 - `system/libraries/validation/`: CI3-inspired form, map, and struct validator (`Rule`/`SetRules`, `ValidateStruct`, custom rules)
 - `system/libraries/pagination/`: Pagination metadata & HTML/HTMX link renderer (`New`, `Result.Links`)
 - `system/libraries/session/`: HMAC-SHA256 signed + AES-256-GCM encrypted cookie sessions & flash messages
 - `system/libraries/upload/`: Secure file upload with MIME validation & image processing
 - `system/helpers/`: URL helpers, template funcs, debug helpers
 
-### Project Generator (`cmd/goigniter/`)
+### CLI (`cmd/goigniter/`)
 
-`goigniter new <name>` scaffolds a complete application from embedded templates (`cmd/goigniter/templates/`) using `system/core`, `system/libraries/database`, `system/libraries/session`, and HTMX.
+- `goigniter new <name>` scaffolds a complete application from embedded templates (`cmd/goigniter/templates/`) supporting `--db=sqlite|mysql|postgres`.
+- `goigniter make:controller`, `goigniter make:model`, `goigniter make:migration` generate MVC & migration files.
+- `goigniter migrate`, `migrate:rollback`, `migrate:reset`, `migrate:status` manage database schema migrations.
 
 ### Application Patterns (Starter & Generated Apps)
 

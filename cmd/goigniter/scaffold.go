@@ -24,7 +24,7 @@ type Options struct {
 	Dir    string // parent directory; the project goes in Dir/Name
 	Module string // Go module path (default: Name)
 
-	DB     string // "sqlite" or "mysql"
+	DB     string // "sqlite", "mysql", or "postgres"
 	DBHost string
 	DBPort string
 	DBUser string
@@ -60,6 +60,7 @@ var projectFiles = []file{
 	{"settings.go.tmpl", "application/controllers/admin/settings.go"},
 	{"auth_lib.go.tmpl", "application/libs/auth.go"},
 	{"seed.go.tmpl", "database/seed.go"},
+	{"init_migration.sql.tmpl", "database/migrations/0001_create_initial_tables.sql"},
 
 	{"login.html.tmpl", "application/views/auth/login.html"},
 	{"dashboard.html.tmpl", "application/views/admin/dashboard.html"},
@@ -85,17 +86,29 @@ func Scaffold(opts Options) (string, error) {
 	if opts.Version == "" {
 		opts.Version = cliVersion()
 	}
+	opts.DB = strings.ToLower(strings.TrimSpace(opts.DB))
 	if opts.DB == "" {
 		opts.DB = "sqlite"
+	}
+	if opts.DB == "postgresql" {
+		opts.DB = "postgres"
 	}
 	if opts.DBHost == "" {
 		opts.DBHost = "127.0.0.1"
 	}
 	if opts.DBPort == "" {
-		opts.DBPort = "3306"
+		if opts.DB == "postgres" {
+			opts.DBPort = "5432"
+		} else {
+			opts.DBPort = "3306"
+		}
 	}
 	if opts.DBUser == "" {
-		opts.DBUser = "root"
+		if opts.DB == "postgres" {
+			opts.DBUser = "postgres"
+		} else {
+			opts.DBUser = "root"
+		}
 	}
 
 	dsn, err := buildDSN(opts)
@@ -124,6 +137,7 @@ func Scaffold(opts Options) (string, error) {
 		"{{.DbType}}", opts.DB,
 		"{{.DbDsn}}", dsn,
 		"{{.AppKey}}", hex.EncodeToString(key),
+		"{{.InitMigrationSQL}}", buildInitMigrationSQL(opts.DB),
 	)
 
 	for _, f := range projectFiles {
@@ -157,22 +171,108 @@ func Scaffold(opts Options) (string, error) {
 }
 
 func buildDSN(opts Options) (string, error) {
+	dbName := opts.DBName
+	if dbName == "" {
+		dbName = strings.ReplaceAll(opts.Name, "-", "_")
+	}
+	auth := opts.DBUser
+	if opts.DBPass != "" {
+		auth += ":" + opts.DBPass
+	}
+
 	switch opts.DB {
 	case "sqlite":
 		return "./app.db", nil
 	case "mysql":
-		dbName := opts.DBName
-		if dbName == "" {
-			dbName = strings.ReplaceAll(opts.Name, "-", "_")
-		}
-		auth := opts.DBUser
-		if opts.DBPass != "" {
-			auth += ":" + opts.DBPass
-		}
 		return fmt.Sprintf("%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
 			auth, opts.DBHost, opts.DBPort, dbName), nil
+	case "postgres":
+		return fmt.Sprintf("postgres://%s@%s:%s/%s?sslmode=disable",
+			auth, opts.DBHost, opts.DBPort, dbName), nil
 	default:
-		return "", fmt.Errorf("unknown database %q: use sqlite or mysql", opts.DB)
+		return "", fmt.Errorf("unknown database %q: use sqlite, mysql, or postgres", opts.DB)
+	}
+}
+
+func buildInitMigrationSQL(dbType string) string {
+	switch dbType {
+	case "mysql":
+		return `-- +goigniter Up
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    first_name VARCHAR(100) DEFAULT '',
+    last_name VARCHAR(100) DEFAULT '',
+    role VARCHAR(20) NOT NULL DEFAULT 'user',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at BIGINT NOT NULL DEFAULT 0,
+    updated_at BIGINT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS settings (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    setting_key VARCHAR(100) NOT NULL UNIQUE,
+    setting_value TEXT,
+    created_at BIGINT NOT NULL DEFAULT 0,
+    updated_at BIGINT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- +goigniter Down
+DROP TABLE IF EXISTS settings;
+DROP TABLE IF EXISTS users;`
+
+	case "postgres":
+		return `-- +goigniter Up
+CREATE TABLE IF NOT EXISTS users (
+    id BIGSERIAL PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    first_name VARCHAR(100) DEFAULT '',
+    last_name VARCHAR(100) DEFAULT '',
+    role VARCHAR(20) NOT NULL DEFAULT 'user',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at BIGINT NOT NULL DEFAULT 0,
+    updated_at BIGINT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    id BIGSERIAL PRIMARY KEY,
+    setting_key VARCHAR(100) NOT NULL UNIQUE,
+    setting_value TEXT DEFAULT '',
+    created_at BIGINT NOT NULL DEFAULT 0,
+    updated_at BIGINT NOT NULL DEFAULT 0
+);
+
+-- +goigniter Down
+DROP TABLE IF EXISTS settings;
+DROP TABLE IF EXISTS users;`
+
+	default:
+		return `-- +goigniter Up
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    password TEXT NOT NULL,
+    first_name TEXT DEFAULT '',
+    last_name TEXT DEFAULT '',
+    role TEXT NOT NULL DEFAULT 'user',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    setting_key TEXT NOT NULL UNIQUE,
+    setting_value TEXT DEFAULT '',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+-- +goigniter Down
+DROP TABLE IF EXISTS settings;
+DROP TABLE IF EXISTS users;`
 	}
 }
 

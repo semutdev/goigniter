@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-Goigniter menggunakan **Query Builder** bawaan bergaya CodeIgniter 3 (`system/libraries/database`) tanpa ORM. SQLite (pure Go, tanpa CGO) dan MySQL didukung langsung.
+Goigniter menggunakan **Query Builder** bawaan bergaya CodeIgniter 3 (`system/libraries/database`) tanpa ORM. SQLite, MySQL, dan PostgreSQL (seluruhnya pure Go, tanpa CGO) didukung langsung.
 
 ## Konfigurasi
 
@@ -23,6 +23,13 @@ Untuk MySQL:
 ```bash
 DB_DRIVER=mysql
 DB_DSN=root:password@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local
+```
+
+Untuk PostgreSQL (Query Builder otomatis mengubah placeholder `?` menjadi `$1, $2, ...` dan memakai `RETURNING id` pada `InsertGetId`):
+
+```bash
+DB_DRIVER=postgres
+DB_DSN=postgres://postgres:password@127.0.0.1:5432/dbname?sslmode=disable
 ```
 
 Buka koneksi database saat startup (`application/config/database.go`):

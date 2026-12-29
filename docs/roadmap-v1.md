@@ -112,17 +112,17 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 
 ---
 
-## Milestone 2: `v0.6.0` — Database Maturity & CLI Tooling
+## Milestone 2: `v0.6.0` — Database Maturity & CLI Tooling ✅
 
 ### Issue 2.1: Database Migration System
 - **Labels:** `type:feat`, `area:database`, `priority:high`, `milestone:v0.6.0`
 - **Goal:** Menyediakan manajemen perubahan skema database yang aman dan terlacak.
 - **Tasks:**
-  - [ ] Buat package `system/libraries/migration/`
-  - [ ] Buat tabel tracking `migrations` (versi/nama, batch, timestamp)
-  - [ ] Implementasi `Up()`, `Down()` / `Rollback()`, `Status()`, dan `Reset()`
-  - [ ] Jalankan setiap migration dalam transaksi bila driver mendukung
-  - [ ] Tulis unit test untuk urutan eksekusi, rollback batch, dan idempotensi
+  - [x] Buat package `system/libraries/migration/`
+  - [x] Buat tabel tracking `migrations` (versi/nama, batch, timestamp)
+  - [x] Implementasi `Up()`, `Down()` / `Rollback()`, `Status()`, dan `Reset()`
+  - [x] Jalankan setiap migration dalam transaksi bila driver mendukung
+  - [x] Tulis unit test untuk urutan eksekusi, rollback batch, dan idempotensi
 - **Acceptance Criteria:**
   - Perubahan skema dapat dijalankan maju (`Up`) dan dibatalkan (`Rollback`) secara deterministik.
 
@@ -130,9 +130,9 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:feat`, `area:database`, `priority:high`, `milestone:v0.6.0`
 - **Goal:** Menambah dukungan PostgreSQL di samping MySQL dan SQLite.
 - **Tasks:**
-  - [ ] Tambah `system/libraries/database/drivers/postgres.go` dan daftarkan di driver registry (`system/libraries/database/drivers/driver.go`)
-  - [ ] Tangani perbedaan placeholder parameter (`?` vs `$1, $2, ...`) dan `InsertGetID` (`RETURNING id`) di query builder (`system/libraries/database/builder.go`)
-  - [ ] Tulis test query compilation untuk dialect PostgreSQL (dan integration test opsional via env DSN)
+  - [x] Tambah `system/libraries/database/drivers/postgres.go` dan daftarkan di driver registry (`system/libraries/database/drivers/driver.go`)
+  - [x] Tangani perbedaan placeholder parameter (`?` vs `$1, $2, ...`) dan `InsertGetID` (`RETURNING id`) di query builder (`system/libraries/database/builder.go`, `rebind.go`)
+  - [x] Tulis test query compilation untuk dialect PostgreSQL (dan integration test opsional via env DSN)
 - **Acceptance Criteria:**
   - Query builder (`Select`, `Where`, `Join`, `Insert`, `InsertGetID`, `Update`, `Delete`, `Paginate`) menghasilkan SQL valid untuk SQLite, MySQL, dan PostgreSQL.
 
@@ -140,10 +140,10 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:feat`, `area:cli`, `priority:high`, `milestone:v0.6.0`
 - **Goal:** Melengkapi `cmd/goigniter/` agar mendukung alur kerja pengembangan harian.
 - **Tasks:**
-  - [ ] Tambah subcommand `goigniter migrate`, `goigniter migrate:rollback`, `goigniter migrate:status`
-  - [ ] Tambah subcommand generator: `goigniter make:controller`, `goigniter make:model`, `goigniter make:migration`
-  - [ ] Update template di `cmd/goigniter/templates/` agar project hasil `goigniter new` menggunakan validation, pagination, config loader, dan migration
-  - [ ] Tambah test CLI di `cmd/goigniter/` untuk command baru
+  - [x] Tambah subcommand `goigniter migrate`, `goigniter migrate:rollback`, `goigniter migrate:reset`, `goigniter migrate:status`
+  - [x] Tambah subcommand generator: `goigniter make:controller`, `goigniter make:model`, `goigniter make:migration`
+  - [x] Update template di `cmd/goigniter/templates/` agar project hasil `goigniter new` menggunakan validation, pagination, config loader, dan migration (serta mendukung `--db=postgres`)
+  - [x] Tambah test CLI di `cmd/goigniter/` untuk command baru
 - **Acceptance Criteria:**
   - Developer dapat membuat project baru, generate file controller/model/migration, dan menjalankan migrasi langsung lewat `goigniter`.
 

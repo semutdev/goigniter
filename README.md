@@ -16,7 +16,8 @@
 
 - Zero external HTTP dependencies (net/http stdlib)
 - CodeIgniter-inspired routing & controllers
-- **CI3-style Query Builder** (no ORM by design — SQLite & MySQL out of the box)
+- **CI3-style Query Builder** (no ORM by design — SQLite, MySQL & PostgreSQL out of the box)
+- **Database Migrations** (`up`, `rollback`, `reset`, `status` via CLI or Go/`embed.FS`)
 - **Form & Request Validation** (form, query, and JSON struct validation)
 - **Pagination library** with Query Builder & HTML/HTMX link integration
 - **Central Config & `.env` loader** (zero external dependencies)
@@ -25,7 +26,7 @@
 - Template engine with hot reload
 - Session management (cookie-based, HMAC signed + AES encrypted)
 - Auto-routing support
-- **Project generator** - `goigniter new myapp` creates a working app with login and admin panel
+- **CLI tooling** - `goigniter new`, `make:controller`, `make:model`, `make:migration`, `migrate`
 - Secure file upload with MIME validation
 
 ---
@@ -54,16 +55,17 @@ go run github.com/semutdev/goigniter/cmd/goigniter@latest new myapp
 | Flag | Description | Default |
 |------|-------------|---------|
 | `--module` | Go module path | (project name) |
-| `--db` | Database type (sqlite/mysql) | sqlite |
-| `--db-host` | MySQL host | 127.0.0.1 |
-| `--db-port` | MySQL port | 3306 |
-| `--db-user` | MySQL user | root |
-| `--db-pass` | MySQL password | (empty) |
-| `--db-name` | MySQL database name | (project name) |
+| `--db` | Database type (sqlite/mysql/postgres) | sqlite |
+| `--db-host` | Database host | 127.0.0.1 |
+| `--db-port` | Database port | 3306 (mysql), 5432 (postgres) |
+| `--db-user` | Database user | root (mysql), postgres (postgres) |
+| `--db-pass` | Database password | (empty) |
+| `--db-name` | Database name | (project name) |
 | `--skip-tidy` | Don't run `go mod tidy` | false |
 
 ```bash
 goigniter new myapp --db=mysql --db-user=root --db-pass=password --db-name=myapp
+goigniter new myapp --db=postgres --db-user=postgres --db-pass=password --db-name=myapp
 ```
 
 ### Generated Project Includes

@@ -52,12 +52,13 @@ go run github.com/semutdev/goigniter/cmd/goigniter@latest new myapp
 ```
 :::
 
-### Using MySQL
+### Using MySQL or PostgreSQL
 
-SQLite is the default. For MySQL, pass the connection details (the database must already exist):
+SQLite is the default. For MySQL or PostgreSQL, pass the connection details (the database must already exist):
 
 ```bash
 goigniter new myapp --db=mysql --db-user=root --db-pass=secret --db-name=myapp
+goigniter new myapp --db=postgres --db-user=postgres --db-pass=secret --db-name=myapp
 ```
 
 All options: `goigniter help`. You can change the database later in `.env` (`DB_DRIVER`, `DB_DSN`).

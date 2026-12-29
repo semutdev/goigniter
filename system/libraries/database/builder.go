@@ -425,9 +425,10 @@ func (b *Builder) addJoin(joinType, table, col1, operator, col2 string) *Builder
 	return b
 }
 
-// buildSelect builds a SELECT query.
+// buildSelect builds a SELECT query rebound for the active database dialect.
 func (b *Builder) buildSelect() (string, []any) {
-	return b.buildSelectWithOptions(true)
+	q, args := b.buildSelectWithOptions(true)
+	return b.rebind(q), args
 }
 
 func (b *Builder) buildSelectWithOptions(includeOrderLimitOffset bool) (string, []any) {
@@ -699,13 +700,15 @@ func (b *Builder) Count() (int64, error) {
 
 	if len(b.groupByVal) > 0 || b.distinct {
 		innerQuery, innerArgs := b.buildSelectWithOptions(false)
-		query = "SELECT COUNT(*) as count FROM (" + innerQuery + ") AS _count_sub"
+		query = b.rebind("SELECT COUNT(*) as count FROM (" + innerQuery + ") AS _count_sub")
 		args = innerArgs
 	} else {
 		origCols := b.columns
 		b.columns = []string{"COUNT(*) as count"}
-		query, args = b.buildSelectWithOptions(false)
+		rawQuery, rawArgs := b.buildSelectWithOptions(false)
 		b.columns = origCols
+		query = b.rebind(rawQuery)
+		args = rawArgs
 	}
 
 	var count int64
@@ -785,7 +788,20 @@ func (b *Builder) buildInsert(data map[string]any) (string, []any, error) {
 		b.table,
 		strings.Join(columns, ", "),
 		strings.Join(placeholders, ", "))
-	return query, args, nil
+	return b.rebind(query), args, nil
+}
+
+// buildInsertGetId builds the dialect-appropriate INSERT statement for InsertGetId,
+// appending "RETURNING id" for drivers such as PostgreSQL.
+func (b *Builder) buildInsertGetId(data map[string]any) (query string, args []any, returning bool, err error) {
+	q, a, err := b.buildInsert(data)
+	if err != nil {
+		return "", nil, false, err
+	}
+	if b.usesReturningID() {
+		return q + " RETURNING id", a, true, nil
+	}
+	return q, a, false, nil
 }
 
 // Insert inserts a new row.
@@ -802,11 +818,21 @@ func (b *Builder) Insert(data map[string]any) error {
 	return err
 }
 
-// InsertGetId inserts a new row and returns the last insert ID.
+// InsertGetId inserts a new row and returns the generated ID
+// (uses LastInsertId on SQLite/MySQL and RETURNING id on PostgreSQL).
 func (b *Builder) InsertGetId(data map[string]any) (int64, error) {
-	query, args, err := b.buildInsert(data)
+	query, args, returning, err := b.buildInsertGetId(data)
 	if err != nil {
 		return 0, err
+	}
+
+	if returning {
+		var id int64
+		if err := b.db.execer().QueryRow(query, args...).Scan(&id); err != nil {
+			b.db.setError(err)
+			return 0, err
+		}
+		return id, nil
 	}
 
 	result, err := b.db.execer().Exec(query, args...)
@@ -858,10 +884,10 @@ func (b *Builder) InsertBatch(rows []map[string]any) error {
 		}
 	}
 
-	query := fmt.Sprintf("INSERT INTO %s (%s) VALUES %s",
+	query := b.rebind(fmt.Sprintf("INSERT INTO %s (%s) VALUES %s",
 		b.table,
 		strings.Join(columns, ", "),
-		strings.Join(rowTuples, ", "))
+		strings.Join(rowTuples, ", ")))
 
 	_, err := b.db.execer().Exec(query, args...)
 	if err != nil {
@@ -902,7 +928,7 @@ func (b *Builder) Update(data map[string]any) error {
 	query := fmt.Sprintf("UPDATE %s SET %s", b.table, strings.Join(setParts, ", "))
 
 	whereSQL, whereArgs := b.buildWheres()
-	query += " WHERE " + whereSQL
+	query = b.rebind(query + " WHERE " + whereSQL)
 	args = append(args, whereArgs...)
 
 	_, err := b.db.execer().Exec(query, args...)
@@ -994,6 +1020,7 @@ func (b *Builder) UpdateBatch(rows []map[string]any, indexColumn string) error {
 		query += " AND (" + extraSQL + ")"
 		args = append(args, extraArgs...)
 	}
+	query = b.rebind(query)
 
 	_, err := b.db.execer().Exec(query, args...)
 	if err != nil {
@@ -1034,8 +1061,8 @@ func (b *Builder) addDelta(column, op string, delta int64) error {
 	}
 
 	whereSQL, whereArgs := b.buildWheres()
-	query := fmt.Sprintf("UPDATE %s SET %s = %s %s ? WHERE %s",
-		b.table, column, column, op, whereSQL)
+	query := b.rebind(fmt.Sprintf("UPDATE %s SET %s = %s %s ? WHERE %s",
+		b.table, column, column, op, whereSQL))
 	args := append([]any{delta}, whereArgs...)
 
 	_, err := b.db.execer().Exec(query, args...)
@@ -1057,7 +1084,7 @@ func (b *Builder) Delete() error {
 
 	query := fmt.Sprintf("DELETE FROM %s", b.table)
 	whereSQL, args := b.buildWheres()
-	query += " WHERE " + whereSQL
+	query = b.rebind(query + " WHERE " + whereSQL)
 
 	_, err := b.db.execer().Exec(query, args...)
 	if err != nil {

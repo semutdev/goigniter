@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var cliPlaceholderRe = regexp.MustCompile(`\{\{\.(AppName|ModulePath|GoIgniterVersion|DbType|DbDsn|AppKey)\}\}`)
+var cliPlaceholderRe = regexp.MustCompile(`\{\{\.(AppName|ModulePath|GoIgniterVersion|DbType|DbDsn|AppKey|InitMigrationSQL)\}\}`)
 
 func TestScaffoldWritesProject(t *testing.T) {
 	dir, err := Scaffold(Options{Name: "demo-app", Dir: t.TempDir(), Version: "v9.9.9"})
@@ -67,6 +67,22 @@ func TestScaffoldMySQL(t *testing.T) {
 	}
 }
 
+func TestScaffoldPostgres(t *testing.T) {
+	dir, err := Scaffold(Options{Name: "pg-shop", Dir: t.TempDir(), DB: "postgres", DBUser: "pguser", DBPass: "pgpass"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, _ := os.ReadFile(filepath.Join(dir, ".env"))
+	want := "DB_DSN=postgres://pguser:pgpass@127.0.0.1:5432/pg_shop?sslmode=disable"
+	if !strings.Contains(string(env), want) || !strings.Contains(string(env), "DB_DRIVER=postgres") {
+		t.Errorf(".env missing postgres config:\n%s", env)
+	}
+	mig, _ := os.ReadFile(filepath.Join(dir, "database", "migrations", "0001_create_initial_tables.sql"))
+	if !strings.Contains(string(mig), "BIGSERIAL PRIMARY KEY") {
+		t.Errorf("postgres migration missing BIGSERIAL:\n%s", mig)
+	}
+}
+
 func TestScaffoldRejectsBadInput(t *testing.T) {
 	parent := t.TempDir()
 	for _, name := range []string{"", "1app", "my app", "../escape", "a/b"} {
@@ -74,7 +90,7 @@ func TestScaffoldRejectsBadInput(t *testing.T) {
 			t.Errorf("name %q should be rejected", name)
 		}
 	}
-	if _, err := Scaffold(Options{Name: "app", Dir: parent, DB: "postgres"}); err == nil {
+	if _, err := Scaffold(Options{Name: "app", Dir: parent, DB: "oracle"}); err == nil {
 		t.Error("unknown database should be rejected")
 	}
 
@@ -100,6 +116,18 @@ func TestGeneratedProjectRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Exercise make:controller, make:model, and make:migration before building
+	var cliOut bytes.Buffer
+	if err := run([]string{"make:controller", "Products", "--cwd", dir}, strings.NewReader(""), &cliOut); err != nil {
+		t.Fatalf("make:controller failed: %v", err)
+	}
+	if err := run([]string{"make:model", "Product", "--cwd", dir}, strings.NewReader(""), &cliOut); err != nil {
+		t.Fatalf("make:model failed: %v", err)
+	}
+	if err := run([]string{"make:migration", "create_products_table", "--cwd", dir}, strings.NewReader(""), &cliOut); err != nil {
+		t.Fatalf("make:migration failed: %v", err)
+	}
+
 	goCmd(t, dir, nil, "mod", "tidy")
 	goCmd(t, dir, nil, "vet", "./...")
 	bin := filepath.Join(dir, "smoke")
@@ -111,8 +139,9 @@ func TestGeneratedProjectRuns(t *testing.T) {
 	base, logs := startApp(t, dir, bin)
 	c := newClient(t, base, logs)
 
-	// Guests are sent to the login page
+	// Guests are sent to the login page, while public generated controller works
 	c.expect("GET", "/", nil, nil, 200, "Login")
+	c.expect("GET", "/products", nil, nil, 200, `"controller":"Products"`)
 	c.expect("GET", "/admin/users", nil, nil, 200, "Login")
 	c.expect("GET", "/static/css/style.css", nil, nil, 200, ".login-container")
 

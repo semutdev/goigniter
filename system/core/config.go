@@ -442,6 +442,22 @@ func (c *Config) DBDSN() string {
 		}
 		return fmt.Sprintf("%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
 			auth, host, port, name)
+	case "postgres", "postgresql":
+		host := c.String("DB_HOST", "127.0.0.1")
+		port := c.String("DB_PORT", "5432")
+		user := c.String("DB_USER", "postgres")
+		pass := c.String("DB_PASSWORD")
+		if pass == "" {
+			pass = c.String("DB_PASS")
+		}
+		name := c.String("DB_NAME", "goigniter")
+		sslmode := c.String("DB_SSLMODE", "disable")
+		auth := user
+		if pass != "" {
+			auth += ":" + pass
+		}
+		return fmt.Sprintf("postgres://%s@%s:%s/%s?sslmode=%s",
+			auth, host, port, name, sslmode)
 	default:
 		return "./app.db"
 	}

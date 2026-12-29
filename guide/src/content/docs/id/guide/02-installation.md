@@ -52,12 +52,13 @@ go run github.com/semutdev/goigniter/cmd/goigniter@latest new myapp
 ```
 :::
 
-### Memakai MySQL
+### Memakai MySQL atau PostgreSQL
 
-Default-nya SQLite. Untuk MySQL, berikan detail koneksinya (database harus sudah dibuat):
+Default-nya SQLite. Untuk MySQL atau PostgreSQL, berikan detail koneksinya (database harus sudah dibuat):
 
 ```bash
 goigniter new myapp --db=mysql --db-user=root --db-pass=rahasia --db-name=myapp
+goigniter new myapp --db=postgres --db-user=postgres --db-pass=rahasia --db-name=myapp
 ```
 
 Semua opsi: `goigniter help`. Database bisa diganti kapan saja di `.env` (`DB_DRIVER`, `DB_DSN`).

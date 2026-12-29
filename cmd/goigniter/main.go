@@ -1,4 +1,4 @@
-// Command goigniter creates new GoIgniter projects.
+// Command goigniter scaffolds projects, generates MVC components, and runs database migrations.
 //
 //	go install github.com/semutdev/goigniter/cmd/goigniter@latest
 //	goigniter new myapp
@@ -18,18 +18,25 @@ import (
 const usage = `GoIgniter CLI
 
 Usage:
-  goigniter new <name> [flags]   Create a new project in ./<name>
-  goigniter version              Print the CLI version
-  goigniter help                 Show this help
+  goigniter new <name> [flags]       Create a new project in ./<name>
+  goigniter make:controller <name>   Generate a controller (e.g. Products or admin/products)
+  goigniter make:model <name>        Generate a CI3-style model with Query Builder helpers
+  goigniter make:migration <name>    Generate a timestamped SQL migration file
+  goigniter migrate [flags]          Run all pending database migrations
+  goigniter migrate:rollback [flags] Roll back the latest migration batch (or --steps=N)
+  goigniter migrate:reset [flags]    Roll back all applied migrations
+  goigniter migrate:status [flags]   Show the status of each migration
+  goigniter version                  Print the CLI version
+  goigniter help                     Show this help
 
 Flags for "new":
   --module    Go module path (default: <name>)
-  --db        Database: sqlite or mysql (default: sqlite)
-  --db-host   MySQL host (default: 127.0.0.1)
-  --db-port   MySQL port (default: 3306)
-  --db-user   MySQL user (default: root)
-  --db-pass   MySQL password
-  --db-name   MySQL database name (default: <name>)
+  --db        Database: sqlite, mysql, or postgres (default: sqlite)
+  --db-host   Database host (default: 127.0.0.1)
+  --db-port   Database port (default: 3306 for mysql, 5432 for postgres)
+  --db-user   Database user (default: root for mysql, postgres for postgres)
+  --db-pass   Database password
+  --db-name   Database name (default: <name>)
   --skip-tidy Do not run "go mod tidy" after generating
 `
 
@@ -49,6 +56,10 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	switch args[0] {
 	case "new":
 		return runNew(args[1:], stdin, stdout)
+	case "migrate", "migrate:rollback", "migrate:reset", "migrate:status":
+		return runMigrateCmd(args[0], args[1:], stdout)
+	case "make:controller", "make:model", "make:migration":
+		return runMakeCmd(args[0], args[1:], stdout)
 	case "version", "--version", "-v":
 		fmt.Fprintln(stdout, "goigniter", cliVersion())
 		return nil

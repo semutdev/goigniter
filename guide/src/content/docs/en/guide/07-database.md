@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-Goigniter uses a built-in CodeIgniter 3-style **Query Builder** (`system/libraries/database`) without an ORM. SQLite (pure Go, no CGO) and MySQL are supported out of the box.
+Goigniter uses a built-in CodeIgniter 3-style **Query Builder** (`system/libraries/database`) without an ORM. SQLite, MySQL, and PostgreSQL (all pure Go, no CGO) are supported out of the box.
 
 ## Configuration
 
@@ -23,6 +23,13 @@ For MySQL:
 ```bash
 DB_DRIVER=mysql
 DB_DSN=root:password@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local
+```
+
+For PostgreSQL (the Query Builder automatically rebinds `?` placeholders to `$1, $2, ...` and uses `RETURNING id` on `InsertGetId`):
+
+```bash
+DB_DRIVER=postgres
+DB_DSN=postgres://postgres:password@127.0.0.1:5432/dbname?sslmode=disable
 ```
 
 Open and register the default database connection on startup (`application/config/database.go`):

@@ -23,9 +23,9 @@ func main() {
 		log.Fatalf("Failed to load config: %v", err)
 	}
 
-	// Database: connect, create tables if missing, create the admin on first run
+	// Database: connect, run migrations, and create the admin on first run
 	config.ConnectDB(cfg)
-	if err := database.Setup(config.DB, config.Driver); err != nil {
+	if err := database.Setup(config.DB); err != nil {
 		log.Fatalf("Database setup failed: %v", err)
 	}
 
