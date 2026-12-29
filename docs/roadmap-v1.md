@@ -1,0 +1,213 @@
+# GoIgniter v1.0.0 Roadmap & Issue Plan
+
+> Dokumen target rilis menuju **GoIgniter `v1.0.0`** (production-ready MVP), dimulai dari baseline **`v0.4.0`** (`system/core/version.go`).
+> Lihat juga [analysis-vs-codeigniter3.md](./analysis-vs-codeigniter3.md) untuk pemetaan fitur terhadap CodeIgniter 3.
+
+---
+
+## Ringkasan Target
+
+| Milestone | Fokus | Target Utama |
+|---|---|---|
+| **`v0.5.0`** | Core App Essentials & CI Hygiene | Validation, Pagination, Central Config/Env, GitHub Actions CI, sinkronisasi `CLAUDE.md` |
+| **`v0.6.0`** | Database Maturity & CLI Tooling | Migration system, PostgreSQL driver, CLI `migrate` & `make:*`, update template `goigniter new` |
+| **`v0.7.0`** | Production Readiness | Graceful shutdown, centralized error handler, structured logger, Email (SMTP), Cache (Memory/File) |
+| **`v1.0.0`** | API Freeze & Stable Release | Audit & freeze public API, test `-race` & benchmark, sinkronisasi `starter/` + `examples/` + `guide/`, `CHANGELOG.md` |
+
+### Out of Scope (`v1.1+`)
+
+Untuk menjaga fokus rilis `v1.0.0`, fitur berikut sengaja ditunda ke pasca-`1.0`:
+- Profiler toolbar & benchmark library
+- i18n / multi-language helper
+- Captcha, Zip/Archive, FTP, Calendar library
+- Full ORM (relasi `HasMany`/`BelongsTo` & eager loading)
+- WebSocket / SSE & built-in task scheduler / cron
+
+---
+
+## Milestone 1: `v0.5.0` — Core App Essentials & CI Hygiene
+
+### Issue 1.1: Setup GitHub Actions CI & Test Gate
+- **Labels:** `type:chore`, `area:ci`, `priority:high`, `milestone:v0.5.0`
+- **Goal:** Memastikan setiap PR dan push ke `main` otomatis tervalidasi.
+- **Tasks:**
+  - [ ] Tambah `.github/workflows/ci.yml` (matrix OS/Go version, `go test -race ./...`, `go vet ./...`)
+  - [ ] Pastikan test di `system/...` dan `cmd/goigniter/...` berjalan penuh di CI
+  - [ ] Tambah check build untuk `examples/*` dan `starter/`
+- **Acceptance Criteria:**
+  - Workflow CI hijau di GitHub Actions pada branch `main` dan PR.
+
+### Issue 1.2: Sinkronisasi Dokumentasi Internal (`CLAUDE.md`)
+- **Labels:** `type:docs`, `priority:medium`, `milestone:v0.5.0`
+- **Goal:** Menyelaraskan `CLAUDE.md` dengan arsitektur aktual (`net/http` stdlib + query builder sendiri, bukan Echo + GORM).
+- **Tasks:**
+  - [ ] Update deskripsi arsitektur, struktur folder (`system/`, `cmd/goigniter/`, `starter/`), dan perintah build/test di `CLAUDE.md`
+  - [ ] Referensikan `docs/roadmap-v1.md` agar contributor/agent tahu target milestone aktif
+- **Acceptance Criteria:**
+  - Tidak ada referensi usang ke Echo/GORM untuk core framework di `CLAUDE.md`.
+
+### Issue 1.3: Form & Request Validation Library
+- **Labels:** `type:feat`, `area:validation`, `priority:high`, `milestone:v0.5.0`
+- **Goal:** Menyediakan library validasi input untuk HTML form maupun JSON API.
+- **Tasks:**
+  - [ ] Buat package `system/libraries/validation/`
+  - [ ] Dukung rule dasar: `required`, `min_length`, `max_length`, `exact_length`, `email`, `numeric`, `integer`, `alpha`, `alpha_num`, `in`, `regex`, `matches`, dan custom rule callback
+  - [ ] Dukung validasi map/form input dan struct tag (untuk JSON body)
+  - [ ] Kembalikan error map per-field yang mudah dirender di JSON response dan HTML template
+  - [ ] Tambah helper `Context.BindAndValidate(...)` di `system/core/context.go`
+  - [ ] Tulis unit test lengkap untuk seluruh rule dan edge cases
+- **Acceptance Criteria:**
+  - Handler dapat memvalidasi form dan JSON request dalam 1–2 baris kode dengan pesan error per-field yang terprediksi.
+
+### Issue 1.4: Pagination Library & Query Builder Integration
+- **Labels:** `type:feat`, `area:pagination`, `priority:high`, `milestone:v0.5.0`
+- **Goal:** Menyediakan pagination siap pakai untuk list/tabel CRUD dan API.
+- **Tasks:**
+  - [ ] Buat package `system/libraries/pagination/` (config `Page`, `PerPage`, `TotalRows`, `BaseURL`)
+  - [ ] Tambah method `Paginate(page, perPage int)` pada `Builder` di `system/libraries/database/builder.go`
+  - [ ] Sediakan metadata pagination (`Total`, `PerPage`, `CurrentPage`, `LastPage`, `HasPrev`, `HasNext`) untuk API JSON
+  - [ ] Sediakan helper/partial untuk render link HTML/HTMX di template
+  - [ ] Tulis unit test dengan SQLite `:memory:`
+- **Acceptance Criteria:**
+  - Query list data + total rows + link halaman dapat dijalankan konsisten di HTML maupun JSON API.
+
+### Issue 1.5: Central Config & Env Loader
+- **Labels:** `type:feat`, `area:core`, `priority:high`, `milestone:v0.5.0`
+- **Goal:** Standarisasi pembacaan `.env` dan konfigurasi aplikasi (`development` vs `production`).
+- **Tasks:**
+  - [ ] Buat `system/core/config.go` untuk parsing `.env` (tanpa dependency eksternal) dan accessor typed (`String`, `Int`, `Bool`, `Duration`)
+  - [ ] Definisikan `APP_ENV` (`development` / `production` / `test`) sebagai standar di `Application`
+  - [ ] Integrasikan konfigurasi standar untuk port, database, dan session key
+  - [ ] Tulis unit test parsing `.env`, fallback default, dan override environment variable OS
+- **Acceptance Criteria:**
+  - Aplikasi yang digenerate dan contoh utama tidak lagi perlu menulis parser `.env` manual masing-masing.
+
+---
+
+## Milestone 2: `v0.6.0` — Database Maturity & CLI Tooling
+
+### Issue 2.1: Database Migration System
+- **Labels:** `type:feat`, `area:database`, `priority:high`, `milestone:v0.6.0`
+- **Goal:** Menyediakan manajemen perubahan skema database yang aman dan terlacak.
+- **Tasks:**
+  - [ ] Buat package `system/libraries/migration/`
+  - [ ] Buat tabel tracking `migrations` (versi/nama, batch, timestamp)
+  - [ ] Implementasi `Up()`, `Down()` / `Rollback()`, `Status()`, dan `Reset()`
+  - [ ] Jalankan setiap migration dalam transaksi bila driver mendukung
+  - [ ] Tulis unit test untuk urutan eksekusi, rollback batch, dan idempotensi
+- **Acceptance Criteria:**
+  - Perubahan skema dapat dijalankan maju (`Up`) dan dibatalkan (`Rollback`) secara deterministik.
+
+### Issue 2.2: PostgreSQL Driver Support
+- **Labels:** `type:feat`, `area:database`, `priority:high`, `milestone:v0.6.0`
+- **Goal:** Menambah dukungan PostgreSQL di samping MySQL dan SQLite.
+- **Tasks:**
+  - [ ] Tambah `system/libraries/database/drivers/postgres.go` dan daftarkan di driver registry (`system/libraries/database/drivers/driver.go`)
+  - [ ] Tangani perbedaan placeholder parameter (`?` vs `$1, $2, ...`) dan `InsertGetID` (`RETURNING id`) di query builder (`system/libraries/database/builder.go`)
+  - [ ] Tulis test query compilation untuk dialect PostgreSQL (dan integration test opsional via env DSN)
+- **Acceptance Criteria:**
+  - Query builder (`Select`, `Where`, `Join`, `Insert`, `InsertGetID`, `Update`, `Delete`, `Paginate`) menghasilkan SQL valid untuk SQLite, MySQL, dan PostgreSQL.
+
+### Issue 2.3: Perluasan CLI (`migrate` & `make:*`)
+- **Labels:** `type:feat`, `area:cli`, `priority:high`, `milestone:v0.6.0`
+- **Goal:** Melengkapi `cmd/goigniter/` agar mendukung alur kerja pengembangan harian.
+- **Tasks:**
+  - [ ] Tambah subcommand `goigniter migrate`, `goigniter migrate:rollback`, `goigniter migrate:status`
+  - [ ] Tambah subcommand generator: `goigniter make:controller`, `goigniter make:model`, `goigniter make:migration`
+  - [ ] Update template di `cmd/goigniter/templates/` agar project hasil `goigniter new` menggunakan validation, pagination, config loader, dan migration
+  - [ ] Tambah test CLI di `cmd/goigniter/` untuk command baru
+- **Acceptance Criteria:**
+  - Developer dapat membuat project baru, generate file controller/model/migration, dan menjalankan migrasi langsung lewat `goigniter`.
+
+---
+
+## Milestone 3: `v0.7.0` — Production Readiness & App Services
+
+### Issue 3.1: Graceful Shutdown & Centralized Error Handler
+- **Labels:** `type:feat`, `area:core`, `priority:high`, `milestone:v0.7.0`
+- **Goal:** Memastikan perilaku server aman saat restart/deploy dan konsisten saat menangani error.
+- **Tasks:**
+  - [ ] Tambah `Shutdown(ctx context.Context) error` dan signal handling (`SIGINT`/`SIGTERM`) di `system/core/application.go`
+  - [ ] Tambah centralized `ErrorHandler` dan tipe `HTTPError` (404, 405, 500, validation error)
+  - [ ] Otomatis bedakan response JSON vs HTML berdasarkan header `Accept` / tipe request
+  - [ ] Sembunyikan detail error internal saat `APP_ENV=production`
+  - [ ] Tulis test untuk shutdown dan error handler
+- **Acceptance Criteria:**
+  - Server berhenti bersih tanpa memutus request aktif, dan error 4xx/5xx terformat rapi tanpa membocorkan detail internal di production.
+
+### Issue 3.2: Structured Logging Library
+- **Labels:** `type:feat`, `area:log`, `priority:medium`, `milestone:v0.7.0`
+- **Goal:** Menyediakan logger aplikasi terstruktur untuk kebutuhan observabilitas production.
+- **Tasks:**
+  - [ ] Buat package `system/libraries/log/` (dibangun di atas `log/slog` stdlib bila sesuai)
+  - [ ] Dukung level (`DEBUG`, `INFO`, `WARN`, `ERROR`), structured fields, serta format `text` dan `json`
+  - [ ] Integrasikan opsi penggunaan logger ini ke middleware `system/middleware/logger.go`
+  - [ ] Tulis unit test formatting dan filtering level
+- **Acceptance Criteria:**
+  - Aplikasi dan middleware dapat mencatat log dalam format JSON/text dengan level yang bisa dikonfigurasi lewat config/env.
+
+### Issue 3.3: Email Library (SMTP)
+- **Labels:** `type:feat`, `area:email`, `priority:medium`, `milestone:v0.7.0`
+- **Goal:** Menyediakan pengiriman email standar untuk autentikasi, notifikasi, dan transaksi web app.
+- **Tasks:**
+  - [ ] Buat package `system/libraries/email/` dengan interface `Mailer` dan driver SMTP
+  - [ ] Dukung plain text, HTML body, template rendering, CC/BCC, dan attachment dasar
+  - [ ] Sediakan mock/in-memory mailer untuk memudahkan unit testing aplikasi pengguna
+  - [ ] Tulis unit test message builder & mock mailer
+- **Acceptance Criteria:**
+  - Pengiriman email berbasis template dapat dikonfigurasi via `Config` dan diuji tanpa SMTP server nyata saat test.
+
+### Issue 3.4: Cache Library (Memory & File)
+- **Labels:** `type:feat`, `area:cache`, `priority:medium`, `milestone:v0.7.0`
+- **Goal:** Menyediakan interface caching seragam dengan driver bawaan tanpa dependency eksternal.
+- **Tasks:**
+  - [ ] Buat package `system/libraries/cache/` dengan interface `Store` (`Get`, `Set`, `Delete`, `Has`, `Flush`, `Remember`)
+  - [ ] Implementasi driver `Memory` (thread-safe dengan TTL & cleanup) dan driver `File`
+  - [ ] Tulis unit test concurrency (`-race`), TTL expiration, dan `Remember`
+- **Acceptance Criteria:**
+  - Cache memory dan file lolos uji `-race` dan siap dipakai untuk cache query/session/rate-limit di aplikasi single-instance.
+
+---
+
+## Milestone 4: `v1.0.0-rc1` → `v1.0.0` — API Freeze, Audit & Release
+
+### Issue 4.1: Public API Audit & Freeze
+- **Labels:** `type:refactor`, `area:core`, `priority:high`, `milestone:v1.0.0`
+- **Goal:** Mengunci seluruh public API sebelum komitmen Semantic Versioning `1.0.0`.
+- **Tasks:**
+  - [ ] Audit naming, parameter order, return error, dan doc comment di `system/core`, `system/middleware`, `system/libraries/*`, dan `system/helpers`
+  - [ ] Bersihkan fungsi deprecated atau duplikat
+  - [ ] Pastikan godoc lengkap untuk seluruh exported symbol utama
+- **Acceptance Criteria:**
+  - Seluruh public API siap dikunci tanpa planned breaking changes untuk seri `v1.x`.
+
+### Issue 4.2: Security, Race & Benchmark Verification
+- **Labels:** `type:test`, `area:security`, `priority:high`, `milestone:v1.0.0`
+- **Goal:** Memverifikasi stabilitas, keamanan, dan performa sebelum rilis final.
+- **Tasks:**
+  - [ ] Jalankan full suite `go test -race ./...` dengan cakupan test kritis di seluruh package `system/` dan `cmd/goigniter/`
+  - [ ] Tambah benchmark untuk radix router, context pool, dan query builder
+  - [ ] Audit ulang CSRF, session encryption, upload validation, security headers, dan SQL identifier guard
+- **Acceptance Criteria:**
+  - Zero race condition, seluruh test & contoh (`examples/*`, `starter/`) compile dan lulus uji.
+
+### Issue 4.3: Sinkronisasi Starter, Examples, Docs & Release `v1.0.0`
+- **Labels:** `type:docs`, `area:release`, `priority:high`, `milestone:v1.0.0`
+- **Goal:** Menyelesaikan kesiapan publikasi framework `v1.0.0`.
+- **Tasks:**
+  - [ ] Sinkronkan `starter/`, `examples/*`, dan `guide/` dengan API final `v1.0.0`
+  - [ ] Update `README.md` (hapus banner *"Under Development / Not recommended for production"*, perbarui fitur & quick start)
+  - [ ] Tambah `CHANGELOG.md` (Keep a Changelog format) dan `CONTRIBUTING.md`
+  - [ ] Update `system/core/version.go` → `1.0.0-rc1`, uji coba, lalu rilis tag `v1.0.0`
+- **Acceptance Criteria:**
+  - Tag `v1.0.0` terbit di GitHub dengan dokumentasi lengkap, `CHANGELOG.md`, dan CI hijau.
+
+---
+
+## Definition of Done untuk `v1.0.0`
+
+GoIgniter dinyatakan layak menyandang versi `v1.0.0` apabila seluruh poin berikut terpenuhi:
+1. Seluruh issue pada Milestone `v0.5.0`, `v0.6.0`, `v0.7.0`, dan `v1.0.0` berstatus selesai.
+2. `go test -race ./...` dan `go vet ./...` hijau di CI untuk seluruh package, CLI, dan starter template.
+3. Project baru dari `goigniter new` langsung berjalan lengkap dengan config, validation, pagination, migration, error handling, dan graceful shutdown.
+4. Public API sudah diaudit dan dokumentasi (`README.md`, `CLAUDE.md`, `guide/`, `CHANGELOG.md`) selaras dengan kode aktual.
