@@ -203,4 +203,4 @@ sql := config.DB.Table("products").Where("price", ">", 100).OrderBy("id", "DESC"
 
 ---
 
-Next: [Helpers](/en/guide/09-helpers) for utility functions.
+Next: [Pagination](/en/guide/pagination) for paginating query results in HTML, HTMX, and JSON APIs.

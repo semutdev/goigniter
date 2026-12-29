@@ -203,4 +203,4 @@ sql := config.DB.Table("products").Where("price", ">", 100).OrderBy("id", "DESC"
 
 ---
 
-Lanjut ke [Helpers](/id/guide/09-helpers) untuk fungsi utilitas.
+Lanjut ke [Pagination](/id/guide/pagination) untuk membagi hasil query per halaman di HTML, HTMX, maupun JSON API.

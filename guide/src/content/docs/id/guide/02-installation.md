@@ -106,6 +106,6 @@ air
 
 ---
 
-Lanjut ke [Routing](/id/guide/03-routing) untuk belajar cara mendefinisikan routes.
+Lanjut ke [Konfigurasi & .env](/id/guide/configuration) untuk mengatur konfigurasi aplikasi dan environment variable.
 
 Migrasi dari CodeIgniter 3? Lihat [Agentic Migration](/id/guide/11-agentic) untuk migrasi otomatis dengan AI.
