@@ -1,6 +1,6 @@
 # GoIgniter v1.0.0 Roadmap & Issue Plan
 
-> Dokumen target rilis menuju **GoIgniter `v1.0.0`** (production-ready MVP), dimulai dari baseline **`v0.4.0`** (`system/core/version.go`).
+> Dokumen target rilis menuju **GoIgniter `v1.0.0`** (production-ready MVP), dimulai dari baseline `v0.4.0` (posisi rilis saat ini: **`v0.5.0`** di `system/core/version.go`).
 > Lihat juga [analysis-vs-codeigniter3.md](./analysis-vs-codeigniter3.md) untuk pemetaan fitur terhadap CodeIgniter 3.
 
 ---

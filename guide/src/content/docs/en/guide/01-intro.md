@@ -37,7 +37,9 @@ Many Go frameworks follow patterns that feel foreign if you come from PHP, Pytho
 
 - **Auto-routing** — register a controller, and its methods become routes automatically
 - **Template engine** — Go's `html/template` with added helpers (`base_url`, `site_url`, formatting)
-- **Query builder** — method-chaining SQL builder similar to ActiveRecord
+- **Query builder** — CodeIgniter 3-style method-chaining SQL builder (no ORM by design)
+- **Validation & Pagination** — built-in form/JSON validation and query builder pagination with HTML/HTMX links
+- **Central config** — zero-dependency `.env` loader and typed configuration accessors
 - **Session management** — signed and encrypted cookie sessions
 - **Database drivers** — SQLite and MySQL support out of the box
 - **Middleware pipeline** — global, group, and controller-level middleware

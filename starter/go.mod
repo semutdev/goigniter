@@ -3,7 +3,7 @@ module myapp
 go 1.24.8
 
 require (
-	github.com/semutdev/goigniter v0.4.0
+	github.com/semutdev/goigniter v0.5.0
 )
 
 require (

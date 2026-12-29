@@ -5,7 +5,9 @@
 </p>
 
 <p align="center">
-  <strong>A lightweight Go web framework inspired by CodeIgniter, built on net/http stdlib.</strong>
+  <strong>A lightweight Go web framework inspired by CodeIgniter, built on net/http stdlib.</strong><br>
+  <a href="https://github.com/semutdev/goigniter/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/version-v0.5.0-00ADD8" alt="Version v0.5.0"></a>
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/go-1.24%2B-00ADD8" alt="Go 1.24+"></a>
 </p>
 
 > **Under Development** - This framework is still in active development. API may change without notice. Not recommended for production use yet.
@@ -14,6 +16,10 @@
 
 - Zero external HTTP dependencies (net/http stdlib)
 - CodeIgniter-inspired routing & controllers
+- **CI3-style Query Builder** (no ORM by design — SQLite & MySQL out of the box)
+- **Form & Request Validation** (form, query, and JSON struct validation)
+- **Pagination library** with Query Builder & HTML/HTMX link integration
+- **Central Config & `.env` loader** (zero external dependencies)
 - Built-in middleware (logger, recovery, CORS, rate limit, auth)
 - **Security features:** CSRF protection, Security headers, Encrypted sessions
 - Template engine with hot reload
@@ -111,8 +117,10 @@ func main() {
 
 ## Documentation
 
+- [Documentation Site](https://goigniter.semut.dev) - Bilingual guide (EN & ID)
 - [Examples](./examples/) - Usage patterns
 - [Security Guide](./docs/security.md) - Security best practices
+- [Changelog](./CHANGELOG.md) - Release history (`v0.5.0`)
 - [v1.0.0 Roadmap](./docs/roadmap-v1.md) - Milestone & issue plan
 
 ## Project Structure

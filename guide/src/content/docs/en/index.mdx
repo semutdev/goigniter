@@ -9,12 +9,23 @@ hero:
       link: /en/guide/01-intro
       icon: right-arrow
       variant: primary
+    - text: What's New in v0.5.0
+      link: /en/guide/12-changelog
+      icon: document
+      variant: secondary
     - text: View on GitHub
       link: https://github.com/semutdev/goigniter
       icon: external
+      variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { Badge, Card, CardGrid } from '@astrojs/starlight/components';
+
+<p style="text-align: center; margin-bottom: 2rem;">
+  <Badge text="Latest Release: v0.5.0" variant="tip" size="large" />
+  <Badge text="Go 1.24+" variant="note" size="large" />
+  <Badge text="Zero HTTP Deps · No ORM" variant="default" size="large" />
+</p>
 
 ## Why Goigniter?
 
@@ -27,5 +38,8 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
   </Card>
   <Card title="Auto Routing" icon="setting">
     Create a controller, add a method, and it becomes a route. No boilerplate.
+  </Card>
+  <Card title="CI3-Style Query Builder" icon="list-format">
+    Lightweight method-chaining SQL builder with built-in Validation, Pagination, and pure-Go SQLite + MySQL.
   </Card>
 </CardGrid>

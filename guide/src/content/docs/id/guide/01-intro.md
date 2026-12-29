@@ -27,7 +27,9 @@ Goigniter menyediakan semua ini sebagai toolkit yang terpadu — tanpa perlu ass
 
 - **Auto-routing** — daftarkan controller, method-nya langsung jadi route
 - **Template engine** — `html/template` dengan helper tambahan (`base_url`, `site_url`, formatting)
-- **Query builder** — method-chaining SQL builder
+- **Query builder** — method-chaining SQL builder bergaya CodeIgniter 3 (tanpa ORM)
+- **Validation & Pagination** — validasi form/JSON dan pagination bawaan lengkap dengan link HTML/HTMX
+- **Central config** — pembaca `.env` dan konfigurasi terpusat tanpa dependency eksternal
 - **Session management** — session terenkripsi dan signed
 - **Database drivers** — SQLite dan MySQL siap pakai
 - **Middleware pipeline** — global, group, dan controller-level

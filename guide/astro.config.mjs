@@ -18,6 +18,8 @@ export default defineConfig({
     '/guide/09-helpers': '/en/guide/09-helpers',
     '/guide/10-upload': '/en/guide/10-upload',
     '/guide/11-agentic': '/en/guide/11-agentic',
+    '/guide/12-changelog': '/en/guide/12-changelog',
+    '/changelog': '/en/guide/12-changelog',
   },
   integrations: [
     starlight({
@@ -66,6 +68,15 @@ export default defineConfig({
             'guide/09-helpers',
             'guide/10-upload',
             'guide/11-agentic',
+          ],
+        },
+        {
+          label: 'Releases',
+          translations: {
+            id: 'Rilis',
+          },
+          items: [
+            'guide/12-changelog',
           ],
         },
       ],
