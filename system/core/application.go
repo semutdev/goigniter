@@ -26,6 +26,40 @@ type Application struct {
 	trustedProxies []netip.Prefix
 	debug          bool
 	bodyLimit      int64
+	config         *Config
+}
+
+// Config returns the application's Config (defaulting to DefaultConfig()).
+func (app *Application) Config() *Config {
+	if app.config == nil {
+		return defaultConfig
+	}
+	return app.config
+}
+
+// SetConfig attaches a Config instance to the application.
+func (app *Application) SetConfig(cfg *Config) {
+	app.config = cfg
+}
+
+// Env returns the normalized application environment ("development", "production", or "test").
+func (app *Application) Env() string {
+	return app.Config().Env()
+}
+
+// IsProduction reports whether the application runs in production mode.
+func (app *Application) IsProduction() bool {
+	return app.Config().IsProduction()
+}
+
+// IsDevelopment reports whether the application runs in development mode.
+func (app *Application) IsDevelopment() bool {
+	return app.Config().IsDevelopment()
+}
+
+// IsTest reports whether the application runs in test mode.
+func (app *Application) IsTest() bool {
+	return app.Config().IsTest()
 }
 
 // DefaultBodyLimit is the default maximum request body size (32 MB).

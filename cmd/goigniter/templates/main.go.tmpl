@@ -3,7 +3,6 @@ package main
 import (
 	"log"
 	"net/http"
-	"os"
 	"strings"
 
 	"{{.ModulePath}}/application/config"
@@ -12,7 +11,6 @@ import (
 	"{{.ModulePath}}/application/libs"
 	"{{.ModulePath}}/database"
 
-	"github.com/joho/godotenv"
 	"github.com/semutdev/goigniter/system/core"
 	"github.com/semutdev/goigniter/system/helpers"
 	"github.com/semutdev/goigniter/system/libraries/session"
@@ -20,25 +18,22 @@ import (
 )
 
 func main() {
-	godotenv.Load()
+	cfg, err := core.LoadConfig()
+	if err != nil {
+		log.Fatalf("Failed to load config: %v", err)
+	}
 
 	// Database: connect, create tables if missing, create the admin on first run
-	config.ConnectDB()
+	config.ConnectDB(cfg)
 	if err := database.Setup(config.DB, config.Driver); err != nil {
 		log.Fatalf("Database setup failed: %v", err)
 	}
 
-	port := os.Getenv("APP_PORT")
-	if port == "" {
-		port = ":8080"
-	}
-	appURL := os.Getenv("APP_URL")
-	if appURL == "" {
-		appURL = "http://localhost" + port
-	}
+	port := cfg.Port()
+	appURL := cfg.AppURL()
 	helpers.Init(appURL)
 
-	sessionSecret := os.Getenv("APP_KEY")
+	sessionSecret := cfg.AppKey()
 	if len(sessionSecret) < session.MinSecretLength {
 		log.Fatal("APP_KEY must be set to at least 32 characters (generate one with: openssl rand -hex 32)")
 	}
@@ -49,9 +44,10 @@ func main() {
 	})
 
 	app := core.New()
+	app.SetConfig(cfg)
 
 	// In development: reload templates on every request and show error details
-	dev := os.Getenv("APP_ENV") != "production"
+	dev := cfg.Debug()
 	app.SetDebug(dev)
 
 	if err := app.LoadTemplatesWithFuncs("./application/views", dev, helpers.AllTemplateFuncs()); err != nil {
@@ -69,7 +65,7 @@ func main() {
 		return c.Redirect(http.StatusFound, "/admin/dashboard")
 	})
 
-	log.Printf("Server running at %s", appURL)
+	log.Printf("Server running at %s (%s)", appURL, app.Env())
 	log.Fatal(app.Run(port))
 }
 

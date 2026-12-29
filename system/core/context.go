@@ -162,15 +162,18 @@ func (c *Context) FormValue(name string) string {
 }
 
 func (c *Context) Bind(dest any) error {
-	contentType := c.Request.Header.Get("Content-Type")
+	contentType := strings.ToLower(c.Request.Header.Get("Content-Type"))
 	switch {
-	case contentType == "application/json" || contentType == "":
-		return json.NewDecoder(c.Request.Body).Decode(dest)
+	case strings.HasPrefix(contentType, "application/x-www-form-urlencoded"),
+		strings.HasPrefix(contentType, "multipart/form-data"):
+		return c.BindForm(dest)
 	default:
-		if err := c.Request.ParseForm(); err != nil {
-			return err
+		err := json.NewDecoder(c.Request.Body).Decode(dest)
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			return ErrBodyTooLarge
 		}
-		return json.NewDecoder(c.Request.Body).Decode(dest)
+		return err
 	}
 }
 

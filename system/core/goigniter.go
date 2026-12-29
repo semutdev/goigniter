@@ -43,6 +43,7 @@ func New() *Application {
 		router:      newRouter(),
 		middlewares: make([]Middleware, 0),
 		bodyLimit:   DefaultBodyLimit,
+		config:      defaultConfig,
 	}
 	return app
 }

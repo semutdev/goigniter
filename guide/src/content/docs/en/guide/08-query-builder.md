@@ -18,6 +18,13 @@ var product models.Product
 // Get all rows into slice of structs
 err := config.DB.Table("products").Get(&products)
 
+// Or use type-safe generic helpers:
+products, err := database.GetAll[models.Product](config.DB.Table("products"))
+first, err := database.FirstOf[models.Product](config.DB.Table("products").Where("id", 1))
+
+// Check existence without loading rows
+exists, err := config.DB.Table("products").Where("id", 1).Exists()
+
 // Get first row into struct (returns sql.ErrNoRows if not found)
 err := config.DB.Table("products").First(&product)
 
@@ -52,14 +59,37 @@ config.DB.Table("products").WhereNotIn("category_id", []int{4, 5}).Get(&products
 config.DB.Table("products").WhereNull("deleted_at").Get(&products)
 config.DB.Table("products").WhereNotNull("published_at").Get(&products)
 
+// LIKE helpers with CI3 wildcard side ("both" default, "before", "after", "none")
+config.DB.Table("products").Like("name", "coffee").Get(&products)
+config.DB.Table("products").Like("sku", "COF-", "after").OrLike("name", "espresso").Get(&products)
+config.DB.Table("products").NotLike("name", "decaf").Get(&products)
+
+// BETWEEN / NOT BETWEEN
+config.DB.Table("products").WhereBetween("price", 10, 50).Get(&products)
+config.DB.Table("products").WhereNotBetween("stock", 0, 5).Get(&products)
+
+// Grouped conditions (CI3 group_start / group_end)
+config.DB.Table("products").
+	Where("status", "active").
+	WhereGroup(func(q *database.Builder) {
+		q.Where("category_id", 1).OrWhere("featured", true)
+	}).
+	Get(&products)
+
 // Raw WHERE with bound parameters
 config.DB.Table("products").WhereRaw("price > ? AND stock > ?", 50, 0).Get(&products)
 ```
 
-## Select
+## Select, Distinct & Pagination
 
 ```go
 config.DB.Table("products").Select("id", "name", "price").Get(&products)
+config.DB.Table("products").Select("category_id").Distinct().Get(&categories)
+
+// Paginate (counts total rows, fetches page slice, and builds HTML/HTMX links)
+pager, err := config.DB.Table("products").OrderBy("id", "DESC").Paginate(page, 10, &products)
+pager.WithBaseURL("/products")
+// In Go HTML template: {{.Pager.Links}}
 
 // Raw expression (never build from user input)
 config.DB.Table("products").SelectRaw("COUNT(*) AS total").GetMap()
@@ -125,6 +155,20 @@ err := config.DB.Table("products").Where("id", id).UpdateStruct(&product)
 // Update & Delete require at least one WHERE clause (returns ErrNoWhere otherwise)
 err := config.DB.Table("products").Where("id", id).Update(map[string]any{"price": 3.00})
 err := config.DB.Table("products").Where("id", id).Delete()
+
+// Batch Insert & Batch Update (CI3 insert_batch / update_batch)
+err := config.DB.Table("products").InsertBatch([]map[string]any{
+	{"name": "Latte", "price": 3.50},
+	{"name": "Mocha", "price": 4.00},
+})
+err := config.DB.Table("products").UpdateBatch([]map[string]any{
+	{"id": 1, "price": 3.75},
+	{"id": 2, "price": 4.25},
+}, "id")
+
+// Atomic Increment / Decrement
+err := config.DB.Table("products").Where("id", id).Increment("views")
+err := config.DB.Table("products").Where("id", id).Decrement("stock", 2)
 ```
 
 ## Transactions

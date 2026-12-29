@@ -9,6 +9,7 @@ import (
 	"{{.ModulePath}}/application/models"
 
 	"github.com/semutdev/goigniter/system/core"
+	"github.com/semutdev/goigniter/system/libraries/validation"
 )
 
 func init() {
@@ -29,32 +30,22 @@ func (u *Users) Routes() map[string]string {
 
 const usersPerPage = 10
 
-// Index displays the user list
+// Index displays the paginated user list
 func (u *Users) Index() error {
-	page, _ := strconv.Atoi(u.Ctx.Query("page"))
-	if page < 1 {
-		page = 1
-	}
+	page := u.Ctx.QueryIntDefault("page", 1)
 
-	total, err := models.CountUsers(config.DB)
+	users, pager, err := models.PaginateUsers(config.DB, page, usersPerPage)
 	if err != nil {
 		return err
 	}
-	users, err := models.ListUsers(config.DB, usersPerPage, (page-1)*usersPerPage)
-	if err != nil {
-		return err
-	}
+	pager.WithBaseURL("/admin/users")
 
 	return u.Ctx.View("admin/users/index", core.Map{
-		"Title":    "Users",
-		"AppName":  "{{.AppName}}",
-		"User":     libs.GetCurrentUser(u.Ctx),
-		"Users":    users,
-		"Page":     page,
-		"PrevPage": page - 1,
-		"NextPage": page + 1,
-		"HasPrev":  page > 1,
-		"HasNext":  int64(page*usersPerPage) < total,
+		"Title":   "Users",
+		"AppName": "{{.AppName}}",
+		"User":    libs.GetCurrentUser(u.Ctx),
+		"Users":   users,
+		"Pager":   pager,
 	})
 }
 
@@ -63,15 +54,19 @@ func (u *Users) Create() error {
 	return u.showForm("Create User", &models.User{Role: "user"}, "")
 }
 
-// Store saves a new user
+// Store validates and saves a new user
 func (u *Users) Store() error {
 	form := u.formUser(&models.User{})
-	password := u.Ctx.FormValue("password")
-
-	if form.Email == "" || password == "" {
-		return u.showForm("Create User", form, "Email and password are required")
+	errs := u.Ctx.ValidateForm(func(v *validation.Validator) {
+		v.Rule("email", "Email", "required|email|max_length:255")
+		v.Rule("password", "Password", "required|min_length:6")
+		v.Rule("role", "Role", "in:user,admin")
+	})
+	if errs.HasErrors() {
+		return u.showForm("Create User", form, errs.Error())
 	}
 
+	password := u.Ctx.FormValue("password")
 	if _, err := libs.CreateUser(form.Email, password, form.FirstName, form.LastName, form.Role); err != nil {
 		return u.showForm("Create User", form, "Failed to create user: "+err.Error())
 	}
@@ -87,7 +82,7 @@ func (u *Users) Edit() error {
 	return u.showForm("Edit User", editUser, "")
 }
 
-// Update saves user changes
+// Update validates and saves user changes
 func (u *Users) Update() error {
 	editUser, ok := u.findUser()
 	if !ok {
@@ -96,9 +91,16 @@ func (u *Users) Update() error {
 
 	u.formUser(editUser)
 	editUser.IsActive = u.Ctx.FormValue("is_active") == "on"
-	if editUser.Email == "" {
-		return u.showForm("Edit User", editUser, "Email is required")
+
+	errs := u.Ctx.ValidateForm(func(v *validation.Validator) {
+		v.Rule("email", "Email", "required|email|max_length:255")
+		v.Rule("password", "Password", "min_length:6")
+		v.Rule("role", "Role", "in:user,admin")
+	})
+	if errs.HasErrors() {
+		return u.showForm("Edit User", editUser, errs.Error())
 	}
+
 	if password := u.Ctx.FormValue("password"); password != "" {
 		if err := editUser.SetPassword(password); err != nil {
 			return err

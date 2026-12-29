@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Go ${{ matrix.go }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            go: "1.24.x"
+          - os: ubuntu-latest
+            go: "stable"
+          - os: windows-latest
+            go: "stable"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: true
+
+      - name: Vet framework & CLI
+        run: go vet ./...
+
+      - name: Run tests with race detector
+        run: go test -race -v ./system/... ./skills/... ./cmd/...
+
+      - name: Build examples
+        shell: bash
+        run: |
+          set -euo pipefail
+          go build ./examples/simple ./examples/autoroute ./examples/views ./examples/database
+          (cd examples/full-crud && go vet ./... && go build -o "$RUNNER_TEMP/full-crud" .)
+
+      - name: Verify starter template
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPO_ROOT="$(pwd)"
+          WORK_DIR="$RUNNER_TEMP/starter-check"
+          cp -R starter "$WORK_DIR"
+          cd "$WORK_DIR"
+          go mod edit -replace "github.com/semutdev/goigniter=$REPO_ROOT"
+          go mod tidy
+          go vet ./...
+          go build -o "$RUNNER_TEMP/starter-app" .

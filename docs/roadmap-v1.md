@@ -29,15 +29,15 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 
 ---
 
-## Milestone 1: `v0.5.0` — Core App Essentials & CI Hygiene
+## Milestone 1: `v0.5.0` — Core App Essentials & CI Hygiene ✅
 
 ### Issue 1.1: Setup GitHub Actions CI & Test Gate
 - **Labels:** `type:chore`, `area:ci`, `priority:high`, `milestone:v0.5.0`
 - **Goal:** Memastikan setiap PR dan push ke `main` otomatis tervalidasi.
 - **Tasks:**
-  - [ ] Tambah `.github/workflows/ci.yml` (matrix OS/Go version, `go test -race ./...`, `go vet ./...`)
-  - [ ] Pastikan test di `system/...` dan `cmd/goigniter/...` berjalan penuh di CI
-  - [ ] Tambah check build untuk `examples/*` dan `starter/`
+  - [x] Tambah `.github/workflows/ci.yml` (matrix OS/Go version, `go test -race ./...`, `go vet ./...`)
+  - [x] Pastikan test di `system/...` dan `cmd/goigniter/...` berjalan penuh di CI
+  - [x] Tambah check build untuk `examples/*` dan `starter/`
 - **Acceptance Criteria:**
   - Workflow CI hijau di GitHub Actions pada branch `main` dan PR.
 
@@ -55,12 +55,12 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:feat`, `area:validation`, `priority:high`, `milestone:v0.5.0`
 - **Goal:** Menyediakan library validasi input untuk HTML form maupun JSON API.
 - **Tasks:**
-  - [ ] Buat package `system/libraries/validation/`
-  - [ ] Dukung rule dasar: `required`, `min_length`, `max_length`, `exact_length`, `email`, `numeric`, `integer`, `alpha`, `alpha_num`, `in`, `regex`, `matches`, dan custom rule callback
-  - [ ] Dukung validasi map/form input dan struct tag (untuk JSON body)
-  - [ ] Kembalikan error map per-field yang mudah dirender di JSON response dan HTML template
-  - [ ] Tambah helper `Context.BindAndValidate(...)` di `system/core/context.go`
-  - [ ] Tulis unit test lengkap untuk seluruh rule dan edge cases
+  - [x] Buat package `system/libraries/validation/`
+  - [x] Dukung rule dasar: `required`, `min_length`, `max_length`, `exact_length`, `email`, `numeric`, `integer`, `alpha`, `alpha_num`, `in`, `regex`, `matches`, dan custom rule callback
+  - [x] Dukung validasi map/form input dan struct tag (untuk JSON body)
+  - [x] Kembalikan error map per-field yang mudah dirender di JSON response dan HTML template
+  - [x] Tambah helper `Context.BindAndValidate(...)` di `system/core/validation.go`
+  - [x] Tulis unit test lengkap untuk seluruh rule dan edge cases
 - **Acceptance Criteria:**
   - Handler dapat memvalidasi form dan JSON request dalam 1–2 baris kode dengan pesan error per-field yang terprediksi.
 
@@ -68,11 +68,11 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:feat`, `area:pagination`, `priority:high`, `milestone:v0.5.0`
 - **Goal:** Menyediakan pagination siap pakai untuk list/tabel CRUD dan API.
 - **Tasks:**
-  - [ ] Buat package `system/libraries/pagination/` (config `Page`, `PerPage`, `TotalRows`, `BaseURL`)
-  - [ ] Tambah method `Paginate(page, perPage int)` pada `Builder` di `system/libraries/database/builder.go`
-  - [ ] Sediakan metadata pagination (`Total`, `PerPage`, `CurrentPage`, `LastPage`, `HasPrev`, `HasNext`) untuk API JSON
-  - [ ] Sediakan helper/partial untuk render link HTML/HTMX di template
-  - [ ] Tulis unit test dengan SQLite `:memory:`
+  - [x] Buat package `system/libraries/pagination/` (config `Page`, `PerPage`, `TotalRows`, `BaseURL`)
+  - [x] Tambah method `Paginate(page, perPage int, dest any)` pada `Builder` di `system/libraries/database/paginate.go`
+  - [x] Sediakan metadata pagination (`Total`, `PerPage`, `CurrentPage`, `LastPage`, `HasPrev`, `HasNext`) untuk API JSON
+  - [x] Sediakan helper/partial untuk render link HTML/HTMX di template (`Result.Links()`)
+  - [x] Tulis unit test dengan SQLite `:memory:`
 - **Acceptance Criteria:**
   - Query list data + total rows + link halaman dapat dijalankan konsisten di HTML maupun JSON API.
 
@@ -80,10 +80,10 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:feat`, `area:core`, `priority:high`, `milestone:v0.5.0`
 - **Goal:** Standarisasi pembacaan `.env` dan konfigurasi aplikasi (`development` vs `production`).
 - **Tasks:**
-  - [ ] Buat `system/core/config.go` untuk parsing `.env` (tanpa dependency eksternal) dan accessor typed (`String`, `Int`, `Bool`, `Duration`)
-  - [ ] Definisikan `APP_ENV` (`development` / `production` / `test`) sebagai standar di `Application`
-  - [ ] Integrasikan konfigurasi standar untuk port, database, dan session key
-  - [ ] Tulis unit test parsing `.env`, fallback default, dan override environment variable OS
+  - [x] Buat `system/core/config.go` untuk parsing `.env` (tanpa dependency eksternal) dan accessor typed (`String`, `Int`, `Bool`, `Duration`)
+  - [x] Definisikan `APP_ENV` (`development` / `production` / `test`) sebagai standar di `Application`
+  - [x] Integrasikan konfigurasi standar untuk port, database, dan session key
+  - [x] Tulis unit test parsing `.env`, fallback default, dan override environment variable OS
 - **Acceptance Criteria:**
   - Aplikasi yang digenerate dan contoh utama tidak lagi perlu menulis parser `.env` manual masing-masing.
 
@@ -91,21 +91,21 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:fix`, `type:feat`, `area:database`, `priority:high`, `milestone:v0.5.0`
 - **Goal:** Karena GoIgniter tidak memakai ORM, Query Builder adalah satu-satunya lapisan data utama dan harus aman, benar, dan lengkap setara CI3.
 - **Tasks (Bug Fix):**
-  - [ ] Hapus atau amankan field `lastError` di `DB` (`system/libraries/database/database.go`) yang ditulis bersamaan oleh banyak request pada `defaultDB` (potensi data race)
-  - [ ] Perbaiki `First()` agar tidak menghasilkan `... OFFSET n LIMIT 1` (SQL tidak valid) saat `Offset()` dipakai tanpa `Limit()`
-  - [ ] Perbaiki `Count()` saat ada `GroupBy()` agar menghitung jumlah grup (mis. via subquery `SELECT COUNT(*) FROM (...)`)
-  - [ ] Pastikan `InsertStruct`/`UpdateStruct` mendukung embedded struct dan bisa melewati kolom `id` / zero-value sesuai opsi
+  - [x] Hapus atau amankan field `lastError` di `DB` (`system/libraries/database/database.go`) yang ditulis bersamaan oleh banyak request pada `defaultDB` (potensi data race)
+  - [x] Perbaiki `First()` agar tidak menghasilkan `... OFFSET n LIMIT 1` (SQL tidak valid) saat `Offset()` dipakai tanpa `Limit()`
+  - [x] Perbaiki `Count()` saat ada `GroupBy()` agar menghitung jumlah grup (mis. via subquery `SELECT COUNT(*) FROM (...)`)
+  - [x] Pastikan `InsertStruct`/`UpdateStruct` mendukung embedded struct dan bisa melewati kolom `id` / zero-value sesuai opsi
 - **Tasks (Fitur Setara CI3):**
-  - [ ] `Like` / `OrLike` / `NotLike` (posisi wildcard `before` / `after` / `both`, setara `$this->db->like()`)
-  - [ ] `WhereBetween` / `WhereNotBetween`
-  - [ ] Where bersarang / grouping kondisi (setara `group_start()` / `group_end()`), mis. `WhereGroup(func(q *Builder) { ... })`
-  - [ ] `InsertBatch` / `UpdateBatch` (setara `insert_batch()` / `update_batch()`)
-  - [ ] `Increment` / `Decrement` kolom secara atomik
-  - [ ] `Distinct()` dan `Exists()`
-  - [ ] Helper generic type-safe opsional, mis. `database.GetAll[T](b)` dan `database.FirstOf[T](b)`
+  - [x] `Like` / `OrLike` / `NotLike` (posisi wildcard `before` / `after` / `both`, setara `$this->db->like()`)
+  - [x] `WhereBetween` / `WhereNotBetween`
+  - [x] Where bersarang / grouping kondisi (setara `group_start()` / `group_end()`), mis. `WhereGroup(func(q *Builder) { ... })`
+  - [x] `InsertBatch` / `UpdateBatch` (setara `insert_batch()` / `update_batch()`)
+  - [x] `Increment` / `Decrement` kolom secara atomik
+  - [x] `Distinct()` dan `Exists()`
+  - [x] Helper generic type-safe opsional, mis. `database.GetAll[T](b)` dan `database.FirstOf[T](b)`
 - **Tasks (Test & Docs):**
-  - [ ] Unit test untuk setiap bug fix dan fitur baru (SQLite `:memory:`), termasuk test konkurensi dengan `go test -race`
-  - [ ] Update `guide/` (EN & ID) halaman Query Builder dan `skills/ci3-to-goigniter/references/mapping-cheatsheet.md`
+  - [x] Unit test untuk setiap bug fix dan fitur baru (SQLite `:memory:`), termasuk test konkurensi dengan `go test -race`
+  - [x] Update `guide/` (EN & ID) halaman Query Builder dan `skills/ci3-to-goigniter/references/mapping-cheatsheet.md`
 - **Acceptance Criteria:**
   - `go test -race ./system/libraries/database/...` hijau, dan seluruh method Query Builder CI3 yang umum dipakai punya padanan di GoIgniter.
 - **Catatan:** Dukungan placeholder per-dialect (`$1, $2` untuk PostgreSQL) dan `RETURNING id` dikerjakan di Issue 2.2.

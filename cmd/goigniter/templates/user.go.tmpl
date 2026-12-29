@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/semutdev/goigniter/system/libraries/database"
+	"github.com/semutdev/goigniter/system/libraries/pagination"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -64,14 +65,12 @@ func CountUsers(db *database.DB) (int64, error) {
 	return db.Table("users").Count()
 }
 
-func ListUsers(db *database.DB, limit, offset int) ([]User, error) {
-	var users []User
-	err := db.Table("users").
-		OrderBy("id", "ASC").
-		Limit(limit).
-		Offset(offset).
-		Get(&users)
-	return users, err
+func PaginateUsers(db *database.DB, page, perPage int) ([]User, *pagination.Result, error) {
+	return database.PaginateAll[User](
+		db.Table("users").OrderBy("id", "ASC"),
+		page,
+		perPage,
+	)
 }
 
 func CreateUser(db *database.DB, user *User) error {

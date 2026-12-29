@@ -49,18 +49,8 @@
                 </tbody>
             </table>
 
-            {{if or .HasPrev .HasNext}}
-            <div class="pagination">
-                {{if .HasPrev}}
-                <a href="?page={{.PrevPage}}" class="btn btn-secondary">Previous</a>
-                {{end}}
-
-                <span class="page-info">Page {{.Page}}</span>
-
-                {{if .HasNext}}
-                <a href="?page={{.NextPage}}" class="btn btn-secondary">Next</a>
-                {{end}}
-            </div>
+            {{if .Pager}}
+            {{.Pager.Links}}
             {{end}}
         </main>
     </div>

@@ -24,9 +24,11 @@ GoIgniter is a lightweight Go web framework inspired by CodeIgniter 3, built on 
 
 ### Framework Layout (`system/`)
 
-- `system/core/`: `Application`, radix-tree router (`internal/radix/`), `Context`, `Controller`, `Registry` (`AutoRoute`), `Version`
+- `system/core/`: `Application`, `Config` & `.env` loader (`config.go`), radix-tree router (`internal/radix/`), `Context` (including `BindForm`, `BindAndValidate`, `ValidateForm`), `Controller`, `Registry` (`AutoRoute`), `Version`
 - `system/middleware/`: `Logger`, `Recovery`, `CORS`, `CSRF`, `RateLimit`, `SecurityHeaders`, `Auth`
-- `system/libraries/database/`: CI3-style Query Builder (`DB`, `Builder`, `RawResult`), struct scanning via `db`/`json` tags, transactions, MySQL + pure-Go SQLite (`modernc.org/sqlite`) drivers
+- `system/libraries/database/`: CI3-style Query Builder (`DB`, `Builder`, `RawResult`, `Paginate`, `Like`, `WhereGroup`, `InsertBatch`, `UpdateBatch`), struct scanning via `db`/`json` tags, transactions, MySQL + pure-Go SQLite (`modernc.org/sqlite`) drivers
+- `system/libraries/validation/`: CI3-inspired form, map, and struct validator (`Rule`/`SetRules`, `ValidateStruct`, custom rules)
+- `system/libraries/pagination/`: Pagination metadata & HTML/HTMX link renderer (`New`, `Result.Links`)
 - `system/libraries/session/`: HMAC-SHA256 signed + AES-256-GCM encrypted cookie sessions & flash messages
 - `system/libraries/upload/`: Secure file upload with MIME validation & image processing
 - `system/helpers/`: URL helpers, template funcs, debug helpers

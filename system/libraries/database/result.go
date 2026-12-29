@@ -18,7 +18,7 @@ type RawResult struct {
 func (r *RawResult) Get(dest any) error {
 	rows, err := r.db.execer().Query(r.query, r.args...)
 	if err != nil {
-		r.db.lastError = err
+		r.db.setError(err)
 		return err
 	}
 	defer rows.Close()
@@ -30,7 +30,7 @@ func (r *RawResult) Get(dest any) error {
 func (r *RawResult) GetMap() ([]map[string]any, error) {
 	rows, err := r.db.execer().Query(r.query, r.args...)
 	if err != nil {
-		r.db.lastError = err
+		r.db.setError(err)
 		return nil, err
 	}
 	defer rows.Close()
@@ -42,7 +42,7 @@ func (r *RawResult) GetMap() ([]map[string]any, error) {
 func (r *RawResult) First(dest any) error {
 	rows, err := r.db.execer().Query(r.query, r.args...)
 	if err != nil {
-		r.db.lastError = err
+		r.db.setError(err)
 		return err
 	}
 	defer rows.Close()
@@ -60,6 +60,24 @@ func (r *RawResult) FirstMap() (map[string]any, error) {
 		return nil, nil
 	}
 	return results[0], nil
+}
+
+// GetAll executes b and returns a typed slice []T without manual destination allocation.
+func GetAll[T any](b *Builder) ([]T, error) {
+	var list []T
+	if err := b.Get(&list); err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+// FirstOf executes b.First and returns *T (or sql.ErrNoRows when no row matches).
+func FirstOf[T any](b *Builder) (*T, error) {
+	var item T
+	if err := b.First(&item); err != nil {
+		return nil, err
+	}
+	return &item, nil
 }
 
 // scanRows scans all rows into a slice of structs.
@@ -187,7 +205,6 @@ func scanRowsToMap(rows *sql.Rows) ([]map[string]any, error) {
 		row := make(map[string]any)
 		for i, col := range columns {
 			val := values[i]
-			// Convert []byte to string
 			if b, ok := val.([]byte); ok {
 				row[col] = string(b)
 			} else {
@@ -209,10 +226,8 @@ func makeScanDest(elem reflect.Value, columns []string) []any {
 	for i, col := range columns {
 		colLower := strings.ToLower(col)
 		if fieldIdx, ok := fieldMap[colLower]; ok {
-			// Use FieldByIndex to handle embedded structs
 			scanDest[i] = elem.FieldByIndex(fieldIdx).Addr().Interface()
 		} else {
-			// Column doesn't match any field, use a dummy variable
 			var dummy any
 			scanDest[i] = &dummy
 		}
@@ -229,6 +244,33 @@ func makeFieldMap(t reflect.Type) map[string][]int {
 	return fieldMap
 }
 
+func resolveFieldTag(field reflect.StructField) (colName string, omitEmpty bool, skip bool) {
+	if tag := field.Tag.Get("db"); tag != "" {
+		parts := strings.Split(tag, ",")
+		if parts[0] == "-" {
+			return "", false, true
+		}
+		for _, opt := range parts[1:] {
+			if strings.TrimSpace(opt) == "omitempty" {
+				omitEmpty = true
+			}
+		}
+		if parts[0] != "" {
+			return parts[0], omitEmpty, false
+		}
+	}
+	if tag := field.Tag.Get("json"); tag != "" {
+		parts := strings.Split(tag, ",")
+		if parts[0] == "-" {
+			return "", false, true
+		}
+		if parts[0] != "" {
+			return parts[0], omitEmpty, false
+		}
+	}
+	return toSnakeCase(field.Name), omitEmpty, false
+}
+
 // makeFieldMapRecursive recursively builds the field map, handling embedded structs.
 func makeFieldMapRecursive(t reflect.Type, indexPrefix []int, fieldMap map[string][]int) {
 	for i := 0; i < t.NumField(); i++ {
@@ -236,101 +278,99 @@ func makeFieldMapRecursive(t reflect.Type, indexPrefix []int, fieldMap map[strin
 		fullIndex := append([]int{}, indexPrefix...)
 		fullIndex = append(fullIndex, i)
 
-		// Handle embedded (anonymous) structs - recurse into them
 		if field.Anonymous && field.Type.Kind() == reflect.Struct {
 			makeFieldMapRecursive(field.Type, fullIndex, fieldMap)
 			continue
 		}
 
-		// Skip unexported fields
 		if field.PkgPath != "" {
 			continue
 		}
 
-		var colName string
-
-		// Check for db tag
-		if tag := field.Tag.Get("db"); tag != "" {
-			if tag == "-" {
-				continue
-			}
-			colName = tag
-		} else if tag := field.Tag.Get("json"); tag != "" {
-			// Check for json tag
-			tagName := strings.Split(tag, ",")[0]
-			if tagName == "-" {
-				continue
-			}
-			colName = tagName
-		} else {
-			// Use field name converted to snake_case
-			colName = toSnakeCase(field.Name)
+		colName, _, skip := resolveFieldTag(field)
+		if skip {
+			continue
 		}
 
 		fieldMap[strings.ToLower(colName)] = fullIndex
 	}
 }
 
-// InsertStruct inserts a struct into the table.
+// InsertStruct inserts a struct into the table. Zero-valued "id" fields and
+// fields tagged with `db:"...,omitempty"` when zero are omitted automatically.
 func (b *Builder) InsertStruct(src any) error {
-	data := structToMap(src)
+	data := structToMap(src, false)
 	return b.Insert(data)
 }
 
 // InsertStructGetId inserts a struct and returns the last insert ID.
 func (b *Builder) InsertStructGetId(src any) (int64, error) {
-	data := structToMap(src)
+	data := structToMap(src, false)
 	return b.InsertGetId(data)
 }
 
-// UpdateStruct updates with struct data.
+// UpdateStruct updates matching rows with struct data. Primary-key "id" fields
+// and zero-valued fields tagged `db:"...,omitempty"` are omitted automatically.
 func (b *Builder) UpdateStruct(src any) error {
-	data := structToMap(src)
+	data := structToMap(src, true)
 	return b.Update(data)
 }
 
-// structToMap converts a struct to map[string]any.
-func structToMap(src any) map[string]any {
+// structToMap converts a struct (including embedded anonymous structs) to map[string]any.
+func structToMap(src any, isUpdate bool) map[string]any {
 	data := make(map[string]any)
+	if src == nil {
+		return data
+	}
 
 	val := reflect.ValueOf(src)
 	if val.Kind() == reflect.Ptr {
+		if val.IsNil() {
+			return data
+		}
 		val = val.Elem()
 	}
+	if val.Kind() != reflect.Struct {
+		return data
+	}
 
+	structToMapRecursive(val, isUpdate, data)
+	return data
+}
+
+func structToMapRecursive(val reflect.Value, isUpdate bool, data map[string]any) {
 	typ := val.Type()
-
 	for i := 0; i < val.NumField(); i++ {
 		field := typ.Field(i)
 		fieldVal := val.Field(i)
 
-		// Skip unexported fields
+		if field.Anonymous && field.Type.Kind() == reflect.Struct {
+			structToMapRecursive(fieldVal, isUpdate, data)
+			continue
+		}
+
 		if !fieldVal.CanInterface() {
 			continue
 		}
 
-		// Get column name from tag or field name
-		colName := ""
+		colName, omitEmpty, skip := resolveFieldTag(field)
+		if skip {
+			continue
+		}
 
-		if tag := field.Tag.Get("db"); tag != "" {
-			if tag == "-" {
-				continue
-			}
-			colName = tag
-		} else if tag := field.Tag.Get("json"); tag != "" {
-			tagName := strings.Split(tag, ",")[0]
-			if tagName == "-" {
-				continue
-			}
-			colName = tagName
-		} else {
-			colName = toSnakeCase(field.Name)
+		isID := strings.EqualFold(colName, "id")
+		if isUpdate && isID {
+			continue
+		}
+		if !isUpdate && isID && fieldVal.IsZero() {
+			continue
+		}
+		if omitEmpty && fieldVal.IsZero() {
+			continue
 		}
 
 		data[colName] = fieldVal.Interface()
 	}
-
-	return data
 }
 
 // toSnakeCase converts CamelCase to snake_case.

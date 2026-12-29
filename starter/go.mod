@@ -3,7 +3,6 @@ module myapp
 go 1.24.8
 
 require (
-	github.com/joho/godotenv v1.5.1
 	github.com/semutdev/goigniter v0.4.0
 )
 

@@ -566,6 +566,11 @@ builder := database.Table("users").
     Where("id", 1).
     Where("age", ">=", 18).
     OrWhere("status", "active").
+    Like("name", "john", "both").
+    WhereBetween("score", 50, 100).
+    WhereGroup(func(q *database.Builder) {
+        q.Where("role_id", 1).OrWhere("is_verified", true)
+    }).
     WhereIn("role_id", []int{1, 2, 3}).
     WhereNotIn("status", []string{"banned", "deleted"}).
     WhereNull("deleted_at").
@@ -704,6 +709,14 @@ err := database.Table("users").
 
 // Or update from struct:
 err = database.Table("users").Where("id", 1).UpdateStruct(user)
+
+// Batch insert & batch update (insert_batch / update_batch):
+err = database.Table("users").InsertBatch(rows)
+err = database.Table("users").UpdateBatch(rows, "id")
+
+// Atomic counters & pagination:
+err = database.Table("users").Where("id", 1).Increment("login_count")
+pager, err := database.Table("users").OrderBy("id", "DESC").Paginate(page, 15, &users)
 ```
 
 #### DELETE
