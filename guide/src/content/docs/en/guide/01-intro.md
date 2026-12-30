@@ -44,6 +44,8 @@ Many Go frameworks follow patterns that feel foreign if you come from PHP, Pytho
 - **Database drivers** — SQLite, MySQL, and PostgreSQL support out of the box (pure Go, no CGO)
 - **Database migrations** — tracked SQL & Go schema migrations (`up`, `rollback`, `reset`, `status`)
 - **Middleware pipeline** — global, group, and controller-level middleware
+- **Production runtime** — graceful `SIGINT`/`SIGTERM` shutdown, centralized `HTTPError` JSON/HTML negotiation, and structured `slog` logging
+- **Email & Cache** — pure-Go SMTP + mock mailer, and thread-safe Memory & File cache stores
 - **File upload** — with validation and image processing (resize, crop, thumbnail)
 - **Security features** — CSRF protection, security headers, encrypted sessions
 - **CLI tooling** — `goigniter new`, `make:controller`, `make:model`, `make:migration`, and `migrate`

@@ -63,13 +63,16 @@ app.Use(middleware.Logger())
 // [POST] /products 5.678ms <nil>
 ```
 
-Custom configuration:
+Custom configuration or structured JSON/text logging (`system/libraries/log`):
 
 ```go
 app.Use(middleware.LoggerWithConfig(middleware.LoggerConfig{
     Format:    "[%s] %s %v",
     SkipPaths: []string{"/health", "/metrics"},
 }))
+
+// Or structured slog output (method, path, status, duration_ms, ip):
+app.Use(middleware.StructuredLogger())
 ```
 
 ### Recovery
@@ -258,4 +261,4 @@ func (p *Product) Delete() {
 
 ---
 
-Next: [Template Engine](/en/guide/06-templates) for rendering HTML views.
+Next: [Error Handling & Shutdown](/en/guide/error-handling) for centralized `HTTPError` responses and graceful server shutdown.

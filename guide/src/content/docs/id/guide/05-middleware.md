@@ -50,6 +50,9 @@ Mencatat setiap request ke console:
 app.Use(middleware.Logger())
 // [GET] /products 1.234ms <nil>
 // [POST] /products 5.678ms <nil>
+
+// Atau structured log JSON/text (method, path, status, duration_ms, ip):
+app.Use(middleware.StructuredLogger())
 ```
 
 ### Recovery
@@ -174,4 +177,4 @@ func (p *Product) MiddlewareFor() map[string][]core.Middleware {
 
 ---
 
-Lanjut ke [Template Engine](/id/guide/06-templates) untuk rendering HTML views.
+Lanjut ke [Error Handling & Shutdown](/id/guide/error-handling) untuk penanganan `HTTPError` terpusat dan graceful shutdown server.

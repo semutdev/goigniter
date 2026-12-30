@@ -34,6 +34,8 @@ Goigniter menyediakan semua ini sebagai toolkit yang terpadu — tanpa perlu ass
 - **Database drivers** — SQLite, MySQL, dan PostgreSQL siap pakai (pure Go, tanpa CGO)
 - **Database migrations** — migrasi skema SQL & Go yang terlacak (`up`, `rollback`, `reset`, `status`)
 - **Middleware pipeline** — global, group, dan controller-level
+- **Production runtime** — graceful shutdown `SIGINT`/`SIGTERM`, `HTTPError` handler terpusat (JSON/HTML), dan structured logging `slog`
+- **Email & Cache** — pure-Go SMTP + mock mailer, serta Memory & File cache yang thread-safe
 - **Upload file** — dengan validasi dan image processing (resize, crop, thumbnail)
 - **Keamanan** — CSRF protection, security headers
 - **CLI tooling** — `goigniter new`, `make:controller`, `make:model`, `make:migration`, dan `migrate`

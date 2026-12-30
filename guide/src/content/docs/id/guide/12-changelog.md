@@ -4,11 +4,23 @@ description: Riwayat versi dan catatan rilis Goigniter.
 sidebar:
   order: 12
   badge:
-    text: v0.6.0
+    text: v0.7.0
     variant: tip
 ---
 
-Versi saat ini: **`v0.6.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [Roadmap v1.0.0](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+Versi saat ini: **`v0.7.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [Roadmap v1.0.0](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+
+---
+
+## v0.7.0 — 2026-12-30
+
+### Ditambahkan
+- **Graceful Shutdown** (`system/core/shutdown.go`): `app.Shutdown(ctx)`, `app.RunGraceful(addr, timeout...)`, dan `app.RunServerGraceful(...)` untuk menuntaskan request aktif saat `SIGINT`/`SIGTERM` (aktif secara default di `goigniter new` dan `starter/`).
+- **Centralized Error Handler & `HTTPError`** (`system/core/errors.go`, `context.go`): `core.NewHTTPError`, `core.WrapHTTPError`, `HTTPError.WithDetails`, `app.SetErrorHandler`, `c.StatusCode()`, `c.Written()`, `c.WantsJSON()`, negosiasi konten otomatis (JSON/HTML/teks), format `422` otomatis untuk `validation.Errors`, dan penyembunyian detail `5xx` di production.
+- **Structured Logging** (`system/libraries/log`, `middleware.StructuredLogger`): logger terstruktur berbasis `log/slog` (`DEBUG`, `INFO`, `WARN`, `ERROR`, output `text` & `json`, `NewFromAppConfig`, `NewFile`, `SetLevel` dinamis, child `.With(...)`).
+- **Email Library (SMTP & Memory)** (`system/libraries/email`): interface `Mailer`, driver pure-Go `SMTPMailer` (STARTTLS & port 465 implicit TLS, `NewSMTPFromConfig`, `CC`/`BCC`, `SetHTMLTemplate`, lampiran file, proteksi header injection), dan `MemoryMailer` untuk unit testing.
+- **Cache Library (Memory & File)** (`system/libraries/cache`): interface `Store` (`Get`, `Set`, `Delete`, `Has`, `Flush`, `Remember`), `MemoryStore` dengan TTL janitor, `FileStore` dengan penulisan atomik & hash SHA-256, serta helper generic `cache.GetAs[T]` / `cache.RememberAs[T]`.
+- **Panduan Bilingual Baru**: menambahkan [Error Handling & Shutdown](/id/guide/error-handling), [Structured Logging](/id/guide/logging), [Caching](/id/guide/caching), dan [Email (SMTP)](/id/guide/email).
 
 ---
 

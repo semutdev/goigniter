@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A lightweight Go web framework inspired by CodeIgniter, built on net/http stdlib.</strong><br>
-  <a href="https://github.com/semutdev/goigniter/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/version-v0.6.0-00ADD8" alt="Version v0.6.0"></a>
+  <a href="https://github.com/semutdev/goigniter/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/version-v0.7.0-00ADD8" alt="Version v0.7.0"></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/go-1.24%2B-00ADD8" alt="Go 1.24+"></a>
 </p>
 
@@ -124,7 +124,7 @@ func main() {
 - [Documentation Site](https://goigniter.semut.dev) - Bilingual guide (EN & ID)
 - [Examples](./examples/) - Usage patterns
 - [Security Guide](./docs/security.md) - Security best practices
-- [Changelog](./CHANGELOG.md) - Release history (`v0.6.0`)
+- [Changelog](./CHANGELOG.md) - Release history (`v0.7.0`)
 - [v1.0.0 Roadmap](./docs/roadmap-v1.md) - Milestone & issue plan
 
 ## Project Structure

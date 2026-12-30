@@ -5,6 +5,16 @@ All notable changes to **GoIgniter** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-30
+
+### Added
+- **Graceful Shutdown** (`system/core/shutdown.go`): `Application.Shutdown(ctx)`, `Application.RunGraceful(addr, timeout...)`, and `Application.RunServerGraceful(...)` for draining in-flight HTTP requests on `SIGINT`/`SIGTERM` (enabled by default in `goigniter new` and `starter/`).
+- **Centralized Error Handler & `HTTPError`** (`system/core/errors.go`, `system/core/context.go`): `core.NewHTTPError`, `core.WrapHTTPError`, `HTTPError.WithDetails`, `Application.SetErrorHandler`, `Context.StatusCode`, `Context.Written`, `Context.WantsJSON`, automatic JSON/HTML/text content negotiation, automatic `422 Unprocessable Entity` formatting for `validation.Errors`, and safe `5xx` internal detail hiding in production.
+- **Structured Logging Library** (`system/libraries/log`, `system/middleware/logger.go`): `log/slog`-backed structured logger (`DEBUG`, `INFO`, `WARN`, `ERROR`, `text` and `json` formats, `NewFromAppConfig`, `NewFile`, dynamic `SetLevel`, child `.With(...)`) and `middleware.StructuredLogger`.
+- **Email Library (SMTP & Memory)** (`system/libraries/email`): `Mailer` interface, pure-Go `SMTPMailer` (STARTTLS & port 465 implicit TLS, `NewSMTPFromConfig`, `CC`/`BCC`, Go `html/template` rendering via `SetHTMLTemplate`, file & byte attachments, `ErrHeaderInjection` guard), and thread-safe `MemoryMailer` for unit testing.
+- **Cache Library (Memory & File)** (`system/libraries/cache`): `Store` interface (`Get`, `Set`, `Delete`, `Has`, `Flush`, `Remember`), `MemoryStore` with TTL janitor, `FileStore` with atomic writes and SHA-256 key hashing, and generic `cache.GetAs[T]` / `cache.RememberAs[T]`.
+- **Bilingual Production Guides** (`guide/` EN & ID): added dedicated guides for **Error Handling & Shutdown**, **Structured Logging**, **Caching**, and **Email (SMTP)**.
+
 ## [0.6.0] - 2026-12-30
 
 ### Added
@@ -94,6 +104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release of GoIgniter on Go `net/http` stdlib: `Application`, custom radix-tree router, reflection-based `AutoRoute`, `Context` pool, `TemplateEngine` with hot reload, built-in middleware (`Logger`, `Recovery`, `CORS`, `RateLimit`, `Auth`), cookie sessions with flash messages, Query Builder with pure-Go SQLite and MySQL drivers, `starter/`, and `examples/`.
 
+[0.7.0]: https://github.com/semutdev/goigniter/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/semutdev/goigniter/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/semutdev/goigniter/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/semutdev/goigniter/compare/v0.3.1...v0.4.0

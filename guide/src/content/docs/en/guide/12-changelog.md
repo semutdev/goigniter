@@ -4,11 +4,23 @@ description: Version history and release notes for Goigniter.
 sidebar:
   order: 12
   badge:
-    text: v0.6.0
+    text: v0.7.0
     variant: tip
 ---
 
-Current version: **`v0.6.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [v1.0.0 Roadmap](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+Current version: **`v0.7.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [v1.0.0 Roadmap](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+
+---
+
+## v0.7.0 — 2026-12-30
+
+### Added
+- **Graceful Shutdown** (`system/core/shutdown.go`): `app.Shutdown(ctx)`, `app.RunGraceful(addr, timeout...)`, and `app.RunServerGraceful(...)` for draining in-flight HTTP requests on `SIGINT`/`SIGTERM` (enabled by default in `goigniter new` and `starter/`).
+- **Centralized Error Handler & `HTTPError`** (`system/core/errors.go`, `context.go`): `core.NewHTTPError`, `core.WrapHTTPError`, `HTTPError.WithDetails`, `app.SetErrorHandler`, `c.StatusCode()`, `c.Written()`, `c.WantsJSON()`, automatic JSON/HTML/text content negotiation, automatic `422` formatting for `validation.Errors`, and `5xx` internal detail hiding in production.
+- **Structured Logging** (`system/libraries/log`, `middleware.StructuredLogger`): `log/slog`-backed structured logger (`DEBUG`, `INFO`, `WARN`, `ERROR`, `text` and `json` output, `NewFromAppConfig`, `NewFile`, dynamic `SetLevel`, child `.With(...)`).
+- **Email Library (SMTP & Memory)** (`system/libraries/email`): `Mailer` interface, pure-Go `SMTPMailer` (STARTTLS & port 465 implicit TLS, `NewSMTPFromConfig`, `CC`/`BCC`, `SetHTMLTemplate`, attachments, header-injection guard), and `MemoryMailer` for tests.
+- **Cache Library (Memory & File)** (`system/libraries/cache`): `Store` interface (`Get`, `Set`, `Delete`, `Has`, `Flush`, `Remember`), `MemoryStore` with TTL janitor, `FileStore` with atomic writes and SHA-256 hashed filenames, and generic `cache.GetAs[T]` / `cache.RememberAs[T]`.
+- **New Bilingual Guides**: added [Error Handling & Shutdown](/en/guide/error-handling), [Structured Logging](/en/guide/logging), [Caching](/en/guide/caching), and [Email (SMTP)](/en/guide/email).
 
 ---
 
