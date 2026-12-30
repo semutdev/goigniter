@@ -28,7 +28,7 @@ Open http://localhost:8080 and log in as `admin@admin.com`. On the first run the
 Admin account created: admin@admin.com / 3f9c2a7b1e04d6c8a2 (shown only once, change it after logging in)
 ```
 
-Tables are created automatically on startup. There is no separate migration or seeding step.
+Pending SQL migrations in `database/migrations/` and initial seed data run automatically on startup (and can also be managed with `goigniter make:migration` and `goigniter migrate`).
 
 :::tip[`goigniter` not found or not recognized?]
 `go install` puts the binary in `$(go env GOPATH)/bin` (on Windows usually `%USERPROFILE%\go\bin`), and that folder is not always on your `PATH`. Add it once, then open a new terminal.
@@ -73,7 +73,9 @@ myapp/
 │   ├── libs/           # Shared code, e.g. authentication
 │   ├── models/         # Models & database queries (Query Builder)
 │   └── views/          # HTML templates
-├── database/           # Table setup and first-run data
+├── database/
+│   ├── migrations/     # Versioned SQL migrations
+│   └── seed.go         # Migration runner & first-run seed data
 ├── public/             # Static files, served at /static/
 ├── .env                # Configuration (APP_KEY, database, admin account)
 ├── go.mod

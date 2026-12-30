@@ -1,10 +1,6 @@
 ---
 title: Configuration & .env
 description: Load .env files and read typed configuration values in Goigniter.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Goigniter includes a built-in `.env` loader and thread-safe configuration helper in `system/core` with **zero external dependencies** (no `godotenv` needed).
@@ -99,4 +95,4 @@ origins := cfg.Strings("ALLOWED_ORIGINS", ",")
 
 ---
 
-Next: [Routing](/en/guide/03-routing) to learn how URLs map to handlers and controllers.
+Next: [CLI Tooling](/en/guide/cli) for scaffolding controllers, models, and database migrations.

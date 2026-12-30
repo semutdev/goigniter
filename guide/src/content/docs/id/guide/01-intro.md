@@ -31,11 +31,12 @@ Goigniter menyediakan semua ini sebagai toolkit yang terpadu — tanpa perlu ass
 - **Validation & Pagination** — validasi form/JSON dan pagination bawaan lengkap dengan link HTML/HTMX
 - **Central config** — pembaca `.env` dan konfigurasi terpusat tanpa dependency eksternal
 - **Session management** — session terenkripsi dan signed
-- **Database drivers** — SQLite dan MySQL siap pakai
+- **Database drivers** — SQLite, MySQL, dan PostgreSQL siap pakai (pure Go, tanpa CGO)
+- **Database migrations** — migrasi skema SQL & Go yang terlacak (`up`, `rollback`, `reset`, `status`)
 - **Middleware pipeline** — global, group, dan controller-level
 - **Upload file** — dengan validasi dan image processing (resize, crop, thumbnail)
 - **Keamanan** — CSRF protection, security headers
-- **CLI** — `goigniter new myapp` membuat project siap jalan, lengkap dengan login dan panel admin
+- **CLI tooling** — `goigniter new`, `make:controller`, `make:model`, `make:migration`, dan `migrate`
 - **Skill migrasi agentic** — migrasi CodeIgniter 3 dengan AI agent
 
 ## Struktur MVC

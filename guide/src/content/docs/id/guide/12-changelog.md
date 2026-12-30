@@ -4,11 +4,29 @@ description: Riwayat versi dan catatan rilis Goigniter.
 sidebar:
   order: 12
   badge:
-    text: v0.5.0
+    text: v0.6.0
     variant: tip
 ---
 
-Versi saat ini: **`v0.5.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [Roadmap v1.0.0](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+Versi saat ini: **`v0.6.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [Roadmap v1.0.0](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+
+---
+
+## v0.6.0 — 2026-12-30
+
+### Ditambahkan
+- **PostgreSQL Driver & Dialect Rebinding** (`system/libraries/database/drivers/postgres.go`, `rebind.go`): driver PostgreSQL pure-Go (`postgres` / `postgresql`, tanpa CGO), rebinding parameter otomatis `?` → `$1, $2, ...`, dukungan `RETURNING id` pada `InsertGetId`, helper `DB.Rebind(query)`, serta perakitan DSN PostgreSQL otomatis di `core.Config.DBDSN()`.
+- **Database Migration System** (`system/libraries/migration`): tracking tabel `migrations` lintas SQLite, MySQL, dan PostgreSQL lengkap dengan nomor batch dan eksekusi transaksional (`Up`, `Rollback`, `RollbackSteps`, `Reset`, `Refresh`, `Status`), mendukung SQL `-- +goigniter Up` / `Down`, pasangan `.up.sql` / `.down.sql`, `embed.FS`, serta callback Go programatik.
+- **Perluasan CLI `goigniter`** (`cmd/goigniter`):
+  - `goigniter new <name> --db=sqlite|mysql|postgres`
+  - `goigniter make:controller <name>` (mendukung nested prefix seperti `admin/orders`)
+  - `goigniter make:model <name>`
+  - `goigniter make:migration <name>`
+  - `goigniter migrate`, `migrate:rollback` (`--steps=N`), `migrate:reset`, dan `migrate:status`
+- **Panduan Bilingual Baru**: menambahkan halaman [Konfigurasi & `.env`](/id/guide/configuration), [CLI Tooling](/id/guide/cli), [Validasi](/id/guide/validation), [Pagination](/id/guide/pagination), dan [Migrations](/id/guide/migrations).
+
+### Diubah
+- Project hasil `goigniter new` kini mengelola skema awal melalui `database/migrations/0001_create_initial_tables.sql` dan menjalankan `migration.New(db).Up()` saat startup.
 
 ---
 

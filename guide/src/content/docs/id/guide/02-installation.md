@@ -28,7 +28,7 @@ Buka http://localhost:8080 dan login sebagai `admin@admin.com`. Saat pertama kal
 Admin account created: admin@admin.com / 3f9c2a7b1e04d6c8a2 (shown only once, change it after logging in)
 ```
 
-Tabel dibuat otomatis saat aplikasi start. Tidak ada langkah migrasi atau seeding terpisah.
+Migrasi SQL di `database/migrations/` dan data seed awal otomatis dijalankan saat aplikasi start (dan bisa dikelola lewat `goigniter make:migration` serta `goigniter migrate`).
 
 :::tip[`goigniter` tidak ditemukan atau tidak dikenali?]
 `go install` menaruh binary di `$(go env GOPATH)/bin` (di Windows biasanya `%USERPROFILE%\go\bin`), dan folder itu belum tentu ada di `PATH`. Tambahkan sekali saja, lalu buka terminal baru.
@@ -73,7 +73,9 @@ myapp/
 │   ├── libs/           # Kode bersama, mis. autentikasi
 │   ├── models/         # Model & query database (Query Builder)
 │   └── views/          # Template HTML
-├── database/           # Setup tabel dan data awal
+├── database/
+│   ├── migrations/     # File migrasi SQL berversi
+│   └── seed.go         # Runner migrasi & data seed awal
 ├── public/             # File statis, disajikan di /static/
 ├── .env                # Konfigurasi (APP_KEY, database, akun admin)
 ├── go.mod

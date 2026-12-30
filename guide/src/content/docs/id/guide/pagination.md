@@ -1,10 +1,6 @@
 ---
 title: Pagination
 description: Membagi hasil Query Builder per halaman dan merender link HTML, HTMX, maupun metadata JSON di Goigniter.
-sidebar:
-  badge:
-    text: Baru
-    variant: tip
 ---
 
 Goigniter menyediakan library pagination bawaan (`system/libraries/pagination`) yang terintegrasi langsung dengan Query Builder (`Builder.Paginate` dan `database.PaginateAll[T]`).
@@ -154,4 +150,4 @@ pager := pagination.New(pagination.Config{
 
 ---
 
-Lanjut ke [Helpers](/id/guide/09-helpers) untuk fungsi utilitas di template dan kode Go.
+Lanjut ke [Migrations](/id/guide/migrations) untuk mengelola perubahan skema database di SQLite, MySQL, dan PostgreSQL.

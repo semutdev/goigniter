@@ -1,10 +1,6 @@
 ---
 title: Validation
 description: Validate HTML forms, query parameters, and JSON requests in Goigniter.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Goigniter provides a CodeIgniter 3-inspired validation library (`system/libraries/validation`) integrated directly with `core.Context`. It supports HTML forms, query strings, maps, and JSON structs without external dependencies.

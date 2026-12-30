@@ -1,10 +1,6 @@
 ---
 title: Pagination
 description: Paginate Query Builder results and render HTML, HTMX, or JSON pagination in Goigniter.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Goigniter provides a built-in pagination library (`system/libraries/pagination`) tightly integrated with the Query Builder (`Builder.Paginate` and `database.PaginateAll[T]`).
@@ -154,4 +150,4 @@ pager := pagination.New(pagination.Config{
 
 ---
 
-Next: [Helpers](/en/guide/09-helpers) for template and code utility functions.
+Next: [Migrations](/en/guide/migrations) for managing database schema changes across SQLite, MySQL, and PostgreSQL.

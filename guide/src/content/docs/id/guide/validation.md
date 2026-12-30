@@ -1,10 +1,6 @@
 ---
 title: Validasi (Validation)
 description: Validasi HTML form, query parameter, dan JSON request di Goigniter.
-sidebar:
-  badge:
-    text: Baru
-    variant: tip
 ---
 
 Goigniter menyediakan library validasi bergaya CodeIgniter 3 (`system/libraries/validation`) yang terintegrasi langsung dengan `core.Context`. Mendukung form HTML, query string, map, maupun struct JSON tanpa dependency eksternal.

@@ -1,10 +1,6 @@
 ---
 title: Konfigurasi & .env
 description: Memuat file .env dan membaca nilai konfigurasi bertipe di Goigniter.
-sidebar:
-  badge:
-    text: Baru
-    variant: tip
 ---
 
 Goigniter menyertakan pembaca `.env` dan pengelola konfigurasi bawaan yang thread-safe di `system/core` **tanpa dependency eksternal** (tidak perlu `godotenv` lagi).
@@ -99,4 +95,4 @@ origins := cfg.Strings("ALLOWED_ORIGINS", ",")
 
 ---
 
-Lanjut ke [Routing](/id/guide/03-routing) untuk mempelajari pemetaan URL ke handler dan controller.
+Lanjut ke [CLI Tooling](/id/guide/cli) untuk men-generate controller, model, dan migrasi database.
