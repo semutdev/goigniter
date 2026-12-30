@@ -1,11 +1,9 @@
 package core
 
 import (
-	"errors"
 	"fmt"
 	"html/template"
 	"io"
-	"log"
 	"net/http"
 	"net/netip"
 	"os"
@@ -14,7 +12,6 @@ import (
 	"runtime"
 	"strings"
 	"sync"
-	"time"
 )
 
 // Application is the main framework instance.
@@ -27,6 +24,9 @@ type Application struct {
 	debug          bool
 	bodyLimit      int64
 	config         *Config
+	errorHandler   ErrorHandler
+	serverMu       sync.Mutex
+	server         *http.Server
 }
 
 // Config returns the application's Config (defaulting to DefaultConfig()).
@@ -272,54 +272,42 @@ func (app *Application) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	handler, params, found := app.router.Find(r.Method, r.URL.Path)
 	if !found {
-		http.NotFound(w, r)
+		notFoundHandler := applyMiddleware(func(c *Context) error {
+			return NewHTTPError(http.StatusNotFound, http.StatusText(http.StatusNotFound))
+		}, app.middlewares...)
+		if err := notFoundHandler(ctx); err != nil {
+			var he *HTTPError
+			logIt := !(errorsAsHTTPError(err, &he) && he.Code == http.StatusNotFound)
+			app.handleError(ctx, err, logIt)
+		}
 		return
 	}
 
 	ctx.params = params
 
 	if app.bodyLimit > 0 && r.Body != nil {
-		r.Body = http.MaxBytesReader(w, r.Body, app.bodyLimit)
+		r.Body = http.MaxBytesReader(ctx.Response, r.Body, app.bodyLimit)
 	}
 
 	finalHandler := applyMiddleware(handler, app.middlewares...)
 	if err := finalHandler(ctx); err != nil {
-		app.handleError(ctx, err)
+		app.handleError(ctx, err, true)
 	}
 }
 
-// handleError logs a handler error and, unless a response was already
-// written, sends an error response. The error text is only sent in debug mode.
-func (app *Application) handleError(c *Context, err error) {
-	log.Printf("[ERROR] %s %s: %v", c.Request.Method, c.Request.URL.Path, err)
-	if c.written {
-		return
+func errorsAsHTTPError(err error, target **HTTPError) bool {
+	he, ok := err.(*HTTPError)
+	if ok {
+		*target = he
 	}
-
-	code := http.StatusInternalServerError
-	var maxBytesErr *http.MaxBytesError
-	if errors.As(err, &maxBytesErr) || errors.Is(err, ErrBodyTooLarge) {
-		code = http.StatusRequestEntityTooLarge
-	}
-
-	msg := http.StatusText(code)
-	if app.debug {
-		msg = err.Error()
-	}
-	http.Error(c.Response, msg, code)
+	return ok
 }
 
 // Run starts the HTTP server on the given address with timeouts that
-// protect against slow-client (Slowloris) attacks. Use RunServer to
-// customize them.
+// protect against slow-client (Slowloris) attacks. Use RunGraceful for
+// automatic SIGINT/SIGTERM signal draining, or RunServer to customize timeouts.
 func (app *Application) Run(addr string) error {
-	return app.RunServer(&http.Server{
-		Addr:              addr,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second,
-		WriteTimeout:      120 * time.Second,
-		IdleTimeout:       120 * time.Second,
-	})
+	return app.RunServer(newDefaultHTTPServer(addr, app))
 }
 
 // RunServer starts srv with the application as its handler (if srv.Handler
@@ -328,6 +316,18 @@ func (app *Application) RunServer(srv *http.Server) error {
 	if srv.Handler == nil {
 		srv.Handler = app
 	}
+	app.serverMu.Lock()
+	app.server = srv
+	app.serverMu.Unlock()
+
+	defer func() {
+		app.serverMu.Lock()
+		if app.server == srv {
+			app.server = nil
+		}
+		app.serverMu.Unlock()
+	}()
+
 	// Print banner automatically
 	printBanner(srv.Addr)
 	return srv.ListenAndServe()

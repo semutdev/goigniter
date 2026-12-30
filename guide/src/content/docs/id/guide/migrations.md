@@ -1,10 +1,6 @@
 ---
 title: Migrations
 description: Manajemen perubahan skema database terlacak untuk SQLite, MySQL, dan PostgreSQL di Goigniter.
-sidebar:
-  badge:
-    text: Baru
-    variant: tip
 ---
 
 Goigniter menyediakan sistem migrasi database bawaan (`system/libraries/migration`) yang mencatat riwayat perubahan skema di tabel `migrations` lengkap dengan nomor batch dan eksekusi transaksional untuk **SQLite, MySQL, dan PostgreSQL**.

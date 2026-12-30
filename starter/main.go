@@ -59,6 +59,8 @@ func main() {
 		return c.Redirect(302, "/welcome/index")
 	})
 
-	// Start server
-	log.Fatal(app.Run(port))
+	// Start server with graceful SIGINT/SIGTERM shutdown
+	if err := app.RunGraceful(port); err != nil {
+		log.Fatal(err)
+	}
 }

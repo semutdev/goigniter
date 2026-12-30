@@ -13,6 +13,7 @@ import (
 
 	"github.com/semutdev/goigniter/system/core"
 	"github.com/semutdev/goigniter/system/helpers"
+	giLog "github.com/semutdev/goigniter/system/libraries/log"
 	"github.com/semutdev/goigniter/system/libraries/session"
 	"github.com/semutdev/goigniter/system/middleware"
 )
@@ -22,6 +23,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to load config: %v", err)
 	}
+	giLog.InitFromAppConfig(cfg)
 
 	// Database: connect, run migrations, and create the admin on first run
 	config.ConnectDB(cfg)
@@ -66,7 +68,9 @@ func main() {
 	})
 
 	log.Printf("Server running at %s (%s)", appURL, app.Env())
-	log.Fatal(app.Run(port))
+	if err := app.RunGraceful(port); err != nil {
+		log.Fatal(err)
+	}
 }
 
 // requireLogin redirects guests away from /admin pages.

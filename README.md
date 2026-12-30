@@ -21,7 +21,9 @@
 - **Form & Request Validation** (form, query, and JSON struct validation)
 - **Pagination library** with Query Builder & HTML/HTMX link integration
 - **Central Config & `.env` loader** (zero external dependencies)
-- Built-in middleware (logger, recovery, CORS, rate limit, auth)
+- **Production ready:** Graceful shutdown (`SIGINT`/`SIGTERM`), centralized `HTTPError` handler (JSON/HTML negotiation), and structured `slog` logging (`text`/`json`)
+- **Email & Cache libraries:** Pure-Go SMTP + mock mailer, and thread-safe Memory & File caches
+- Built-in middleware (logger, structured logger, recovery, CORS, rate limit, auth)
 - **Security features:** CSRF protection, Security headers, Encrypted sessions
 - Template engine with hot reload
 - Session management (cookie-based, HMAC signed + AES encrypted)

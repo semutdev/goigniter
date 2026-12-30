@@ -1,10 +1,6 @@
 ---
 title: CLI Tooling
 description: Membuat project baru, generate controller/model/migration, dan menjalankan migrasi database lewat CLI goigniter.
-sidebar:
-  badge:
-    text: Baru
-    variant: tip
 ---
 
 CLI `goigniter` memudahkan pembuatan project baru, generator file MVC harian, hingga eksekusi migrasi skema database langsung dari terminal.

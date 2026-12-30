@@ -149,17 +149,17 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 
 ---
 
-## Milestone 3: `v0.7.0` — Production Readiness & App Services
+## Milestone 3: `v0.7.0` — Production Readiness & App Services ✅
 
 ### Issue 3.1: Graceful Shutdown & Centralized Error Handler
 - **Labels:** `type:feat`, `area:core`, `priority:high`, `milestone:v0.7.0`
 - **Goal:** Memastikan perilaku server aman saat restart/deploy dan konsisten saat menangani error.
 - **Tasks:**
-  - [ ] Tambah `Shutdown(ctx context.Context) error` dan signal handling (`SIGINT`/`SIGTERM`) di `system/core/application.go`
-  - [ ] Tambah centralized `ErrorHandler` dan tipe `HTTPError` (404, 405, 500, validation error)
-  - [ ] Otomatis bedakan response JSON vs HTML berdasarkan header `Accept` / tipe request
-  - [ ] Sembunyikan detail error internal saat `APP_ENV=production`
-  - [ ] Tulis test untuk shutdown dan error handler
+  - [x] Tambah `Shutdown(ctx context.Context) error` dan signal handling (`SIGINT`/`SIGTERM` via `RunGraceful`) di `system/core/shutdown.go`
+  - [x] Tambah centralized `ErrorHandler` dan tipe `HTTPError` (404, 405, 500, validation error) di `system/core/errors.go`
+  - [x] Otomatis bedakan response JSON vs HTML berdasarkan header `Accept` / tipe request
+  - [x] Sembunyikan detail error internal saat `APP_ENV=production`
+  - [x] Tulis test untuk shutdown dan error handler
 - **Acceptance Criteria:**
   - Server berhenti bersih tanpa memutus request aktif, dan error 4xx/5xx terformat rapi tanpa membocorkan detail internal di production.
 
@@ -167,10 +167,10 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:feat`, `area:log`, `priority:medium`, `milestone:v0.7.0`
 - **Goal:** Menyediakan logger aplikasi terstruktur untuk kebutuhan observabilitas production.
 - **Tasks:**
-  - [ ] Buat package `system/libraries/log/` (dibangun di atas `log/slog` stdlib bila sesuai)
-  - [ ] Dukung level (`DEBUG`, `INFO`, `WARN`, `ERROR`), structured fields, serta format `text` dan `json`
-  - [ ] Integrasikan opsi penggunaan logger ini ke middleware `system/middleware/logger.go`
-  - [ ] Tulis unit test formatting dan filtering level
+  - [x] Buat package `system/libraries/log/` (dibangun di atas `log/slog` stdlib)
+  - [x] Dukung level (`DEBUG`, `INFO`, `WARN`, `ERROR`), structured fields, serta format `text` dan `json`
+  - [x] Integrasikan opsi penggunaan logger ini ke middleware `system/middleware/logger.go` (`StructuredLogger`)
+  - [x] Tulis unit test formatting dan filtering level
 - **Acceptance Criteria:**
   - Aplikasi dan middleware dapat mencatat log dalam format JSON/text dengan level yang bisa dikonfigurasi lewat config/env.
 
@@ -178,10 +178,10 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:feat`, `area:email`, `priority:medium`, `milestone:v0.7.0`
 - **Goal:** Menyediakan pengiriman email standar untuk autentikasi, notifikasi, dan transaksi web app.
 - **Tasks:**
-  - [ ] Buat package `system/libraries/email/` dengan interface `Mailer` dan driver SMTP
-  - [ ] Dukung plain text, HTML body, template rendering, CC/BCC, dan attachment dasar
-  - [ ] Sediakan mock/in-memory mailer untuk memudahkan unit testing aplikasi pengguna
-  - [ ] Tulis unit test message builder & mock mailer
+  - [x] Buat package `system/libraries/email/` dengan interface `Mailer` dan driver SMTP
+  - [x] Dukung plain text, HTML body, template rendering, CC/BCC, dan attachment dasar
+  - [x] Sediakan mock/in-memory mailer (`MemoryMailer`) untuk memudahkan unit testing aplikasi pengguna
+  - [x] Tulis unit test message builder & mock mailer
 - **Acceptance Criteria:**
   - Pengiriman email berbasis template dapat dikonfigurasi via `Config` dan diuji tanpa SMTP server nyata saat test.
 
@@ -189,9 +189,9 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:feat`, `area:cache`, `priority:medium`, `milestone:v0.7.0`
 - **Goal:** Menyediakan interface caching seragam dengan driver bawaan tanpa dependency eksternal.
 - **Tasks:**
-  - [ ] Buat package `system/libraries/cache/` dengan interface `Store` (`Get`, `Set`, `Delete`, `Has`, `Flush`, `Remember`)
-  - [ ] Implementasi driver `Memory` (thread-safe dengan TTL & cleanup) dan driver `File`
-  - [ ] Tulis unit test concurrency (`-race`), TTL expiration, dan `Remember`
+  - [x] Buat package `system/libraries/cache/` dengan interface `Store` (`Get`, `Set`, `Delete`, `Has`, `Flush`, `Remember`)
+  - [x] Implementasi driver `Memory` (thread-safe dengan TTL & cleanup) dan driver `File`
+  - [x] Tulis unit test concurrency (`-race`), TTL expiration, dan `Remember`
 - **Acceptance Criteria:**
   - Cache memory dan file lolos uji `-race` dan siap dipakai untuk cache query/session/rate-limit di aplikasi single-instance.
 

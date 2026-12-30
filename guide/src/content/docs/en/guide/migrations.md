@@ -1,10 +1,6 @@
 ---
 title: Migrations
 description: Version-controlled database schema migrations for SQLite, MySQL, and PostgreSQL in Goigniter.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Goigniter provides a built-in database migration system (`system/libraries/migration`) that tracks schema changes in a `migrations` table with batch numbers and transactional execution across **SQLite, MySQL, and PostgreSQL**.

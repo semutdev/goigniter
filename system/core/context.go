@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -19,12 +20,52 @@ type Context struct {
 	Request  *http.Request
 	Response http.ResponseWriter
 
+	recorder   responseRecorder
 	params     map[string]string
 	query      url.Values
 	store      map[string]any
 	controller ControllerInterface
 	written    bool
 	app        *Application
+}
+
+type responseRecorder struct {
+	http.ResponseWriter
+	status  int
+	written bool
+}
+
+func (r *responseRecorder) WriteHeader(code int) {
+	if !r.written {
+		r.status = code
+		r.written = true
+	}
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *responseRecorder) Write(b []byte) (int, error) {
+	if !r.written {
+		r.status = http.StatusOK
+		r.written = true
+	}
+	return r.ResponseWriter.Write(b)
+}
+
+func (r *responseRecorder) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (r *responseRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	if h, ok := r.ResponseWriter.(http.Hijacker); ok {
+		return h.Hijack()
+	}
+	return nil, nil, errors.New("http.Hijacker not supported by underlying ResponseWriter")
+}
+
+func (r *responseRecorder) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
 }
 
 var contextPool = sync.Pool{
@@ -39,7 +80,12 @@ var contextPool = sync.Pool{
 func acquireContext(w http.ResponseWriter, r *http.Request, app *Application) *Context {
 	ctx := contextPool.Get().(*Context)
 	ctx.Request = r
-	ctx.Response = w
+	ctx.recorder = responseRecorder{
+		ResponseWriter: w,
+		status:         http.StatusOK,
+		written:        false,
+	}
+	ctx.Response = &ctx.recorder
 	ctx.query = nil
 	ctx.written = false
 	ctx.app = app
@@ -49,6 +95,7 @@ func acquireContext(w http.ResponseWriter, r *http.Request, app *Application) *C
 func releaseContext(ctx *Context) {
 	ctx.Request = nil
 	ctx.Response = nil
+	ctx.recorder.ResponseWriter = nil
 	ctx.controller = nil
 	ctx.app = nil
 	for k := range ctx.params {
@@ -58,6 +105,19 @@ func releaseContext(ctx *Context) {
 		delete(ctx.store, k)
 	}
 	contextPool.Put(ctx)
+}
+
+// StatusCode returns the HTTP status code written to the response (defaults to 200).
+func (c *Context) StatusCode() int {
+	if c.recorder.ResponseWriter != nil {
+		return c.recorder.status
+	}
+	return http.StatusOK
+}
+
+// Written reports whether response headers or body bytes have already been sent.
+func (c *Context) Written() bool {
+	return c.written || c.recorder.written
 }
 
 // --- Response Helpers ---

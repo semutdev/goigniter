@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/semutdev/goigniter/system/core"
+	giLog "github.com/semutdev/goigniter/system/libraries/log"
 )
 
 // Logger returns a middleware that logs HTTP requests.
@@ -28,8 +29,21 @@ func Logger() core.Middleware {
 
 // LoggerConfig holds configuration for the logger middleware.
 type LoggerConfig struct {
-	Format    string
-	SkipPaths []string
+	Format     string
+	SkipPaths  []string
+	Structured *giLog.Logger
+}
+
+// StructuredLogger returns an HTTP request logging middleware backed by a structured
+// system/libraries/log.Logger (defaulting to log.Default() when omitted).
+func StructuredLogger(logger ...*giLog.Logger) core.Middleware {
+	var target *giLog.Logger
+	if len(logger) > 0 && logger[0] != nil {
+		target = logger[0]
+	} else {
+		target = giLog.Default()
+	}
+	return LoggerWithConfig(LoggerConfig{Structured: target})
 }
 
 // LoggerWithConfig returns a Logger middleware with custom config.
@@ -48,6 +62,32 @@ func LoggerWithConfig(config LoggerConfig) core.Middleware {
 			start := time.Now()
 			err := next(c)
 			latency := time.Since(start)
+
+			if config.Structured != nil {
+				status := c.StatusCode()
+				if err != nil && !c.Written() {
+					status = core.StatusFromError(err)
+				}
+				attrs := []any{
+					"method", c.Method(),
+					"path", c.Path(),
+					"status", status,
+					"duration_ms", float64(latency.Microseconds()) / 1000.0,
+					"ip", c.IP(),
+				}
+				if err != nil {
+					attrs = append(attrs, "error", err.Error())
+				}
+				switch {
+				case status >= 500:
+					config.Structured.Error("http_request", attrs...)
+				case status >= 400:
+					config.Structured.Warn("http_request", attrs...)
+				default:
+					config.Structured.Info("http_request", attrs...)
+				}
+				return err
+			}
 
 			if config.Format != "" {
 				log.Printf(config.Format, c.Method(), c.Path(), latency)

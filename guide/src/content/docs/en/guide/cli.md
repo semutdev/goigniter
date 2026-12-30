@@ -1,10 +1,6 @@
 ---
 title: CLI Tooling
 description: Scaffold projects, generate controllers/models/migrations, and manage database schemas with the goigniter CLI.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 The `goigniter` CLI helps you create new projects, generate MVC boilerplate, and run database migrations without leaving the terminal.
