@@ -7,7 +7,7 @@ Thank you for your interest in contributing to **GoIgniter**! This guide covers 
 ## Core Design Principles
 
 1. **Stdlib First (`net/http`)**: GoIgniter's HTTP layer is built directly on Go's standard `net/http` with zero external HTTP router/framework dependencies.
-2. **No ORM by Design**: GoIgniter intentionally uses a CodeIgniter 3-style Query Builder (`system/libraries/database`), raw SQL (`db.Query` / `db.Exec`), and direct `*sql.DB` escape hatches (`db.Conn()`) rather than an ORM.
+2. **Human & AI Readable (No ORM by Design)**: GoIgniter intentionally pairs conventional MVC layout with a fluent SQL Query Builder (`system/libraries/database`), plain Go structs, raw SQL (`db.Query` / `db.Exec`), and direct `*sql.DB` access (`db.Conn()`) rather than a magic ORM.
 3. **Zero CGO Required**: SQLite (`modernc.org/sqlite`), MySQL (`go-sql-driver/mysql`), and PostgreSQL (`lib/pq`) work out of the box without a C compiler on Linux, macOS, and Windows.
 4. **Semantic Versioning (`v1.x`)**: Starting with `v1.0.0`, exported signatures across `system/` follow Semantic Versioning — avoid breaking changes to public APIs in `v1.x`.
 
@@ -28,7 +28,7 @@ goigniter/
 │   ├── core/               # Application, Config/.env, Router, Context, Controller, HTTPError, Shutdown
 │   ├── middleware/         # Logger, StructuredLogger, Recovery, CORS, CSRF, RateLimit, SecurityHeaders, Auth
 │   ├── libraries/
-│   │   ├── database/       # CI3-style Query Builder, pagination helper, SQLite/MySQL/PostgreSQL drivers
+│   │   ├── database/       # Fluent SQL Query Builder, pagination helper, SQLite/MySQL/PostgreSQL drivers
 │   │   ├── migration/      # Tracked SQL & Go database schema migrations
 │   │   ├── validation/     # Form, query, and struct validator
 │   │   ├── pagination/     # Pagination metadata & HTML/HTMX link builder

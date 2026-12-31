@@ -62,7 +62,7 @@ goigniter make:controller admin/orders
 
 ### `make:model`
 
-Membuat struct Go biasa beserta fungsi Query Builder + Pagination bergaya CodeIgniter 3 di `application/models/`:
+Membuat struct model Go biasa beserta fungsi Query Builder dan Pagination di `application/models/`:
 
 ```bash
 # Menghasilkan application/models/product.go (FindProductByID, PaginateProducts, CreateProduct, UpdateProduct, DeleteProduct)

@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-Goigniter menggunakan **Query Builder** bawaan bergaya CodeIgniter 3 (`system/libraries/database`) tanpa ORM. **SQLite**, **MySQL**, dan **PostgreSQL** didukung langsung — seluruhnya pure Go (`CGO_ENABLED=0`).
+Goigniter menggunakan **Fluent SQL Query Builder** bawaan (`system/libraries/database`) tanpa ORM. **SQLite**, **MySQL**, dan **PostgreSQL** didukung langsung — seluruhnya pure Go (`CGO_ENABLED=0`).
 
 ## Driver yang Didukung & Konfigurasi
 
@@ -100,9 +100,9 @@ goigniter migrate:status
 
 Project hasil `goigniter new` menyimpan file migrasi di `database/migrations/` dan otomatis menjalankan migrasi yang belum diterapkan saat startup lewat `migration.New(config.DB)`. Lihat panduan lengkap di [Migrations](/id/guide/migrations).
 
-## Models (Gaya CodeIgniter 3)
+## Plain Struct Models
 
-Model adalah struct Go biasa yang dipetakan lewat tag `db` (atau `json`) beserta fungsi Query Builder. Kamu bisa men-generate model langsung dari CLI:
+Model adalah struct Go biasa yang dipetakan lewat tag `db` (atau `json`) beserta fungsi Query Builder yang eksplisit. Kamu bisa men-generate model langsung dari CLI:
 
 ```bash
 goigniter make:model Product

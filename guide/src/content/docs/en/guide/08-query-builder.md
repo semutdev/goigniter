@@ -1,11 +1,11 @@
 ---
 title: Query Builder
-description: Build SQL queries using CodeIgniter 3-style method chaining in Goigniter.
+description: Build explicit, type-safe SQL queries using fluent method chaining in Goigniter.
 sidebar:
   order: 8
 ---
 
-Goigniter includes a lightweight CodeIgniter 3-style Query Builder (`system/libraries/database`). This page covers common query patterns.
+Goigniter includes a fluent, zero-ORM SQL Query Builder (`system/libraries/database`) with type-safe Go generic helpers and automatic dialect handling across SQLite, MySQL, and PostgreSQL. This page covers common query patterns.
 
 ## Basic Queries
 
@@ -59,7 +59,7 @@ config.DB.Table("products").WhereNotIn("category_id", []int{4, 5}).Get(&products
 config.DB.Table("products").WhereNull("deleted_at").Get(&products)
 config.DB.Table("products").WhereNotNull("published_at").Get(&products)
 
-// LIKE helpers with CI3 wildcard side ("both" default, "before", "after", "none")
+// LIKE helpers with wildcard placement ("both" default, "before", "after", "none")
 config.DB.Table("products").Like("name", "coffee").Get(&products)
 config.DB.Table("products").Like("sku", "COF-", "after").OrLike("name", "espresso").Get(&products)
 config.DB.Table("products").NotLike("name", "decaf").Get(&products)
@@ -68,7 +68,7 @@ config.DB.Table("products").NotLike("name", "decaf").Get(&products)
 config.DB.Table("products").WhereBetween("price", 10, 50).Get(&products)
 config.DB.Table("products").WhereNotBetween("stock", 0, 5).Get(&products)
 
-// Grouped conditions (CI3 group_start / group_end)
+// Parenthesized condition groups: WHERE status = 'active' AND (category_id = 1 OR featured = true)
 config.DB.Table("products").
 	Where("status", "active").
 	WhereGroup(func(q *database.Builder) {
@@ -156,7 +156,7 @@ err := config.DB.Table("products").Where("id", id).UpdateStruct(&product)
 err := config.DB.Table("products").Where("id", id).Update(map[string]any{"price": 3.00})
 err := config.DB.Table("products").Where("id", id).Delete()
 
-// Batch Insert & Batch Update (CI3 insert_batch / update_batch)
+// Single-statement Batch Insert & Batch Update
 err := config.DB.Table("products").InsertBatch([]map[string]any{
 	{"name": "Latte", "price": 3.50},
 	{"name": "Mocha", "price": 4.00},

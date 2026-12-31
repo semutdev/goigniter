@@ -1,9 +1,9 @@
 ---
 title: Selamat Datang di Goigniter
-description: Framework MVC sederhana dan cepat untuk Go.
+description: Framework web MVC untuk Go yang ramah AI dan mudah dibaca manusia.
 template: splash
 hero:
-  tagline: Framework MVC ringan untuk Go. Sederhana seperti CodeIgniter, cepat seperti Go.
+  tagline: Framework MVC untuk Go yang ramah AI dan mudah dibaca manusia — nyaman dikoding manual maupun bersama AI, di-compile jadi satu binary kencang.
   actions:
     - text: Mulai
       link: /id/guide/01-intro
@@ -24,22 +24,22 @@ import { Badge, Card, CardGrid } from '@astrojs/starlight/components';
 <p style="text-align: center; margin-bottom: 2rem;">
   <Badge text="Rilis Terbaru: v1.0.0" variant="tip" size="large" />
   <Badge text="Go 1.24+" variant="note" size="large" />
-  <Badge text="Tanpa HTTP Dep · Tanpa ORM" variant="default" size="large" />
+  <Badge text="Ramah Manusia & AI · Tanpa ORM" variant="default" size="large" />
 </p>
 
 ## Mengapa Goigniter?
 
 <CardGrid stagger>
-  <Card title="Struktur MVC" icon="pencil">
-    Controllers, models, views — terstruktur rapi. Tanpa magic, tanpa kejutan.
+  <Card title="MVC Ramah Manusia & AI" icon="pencil">
+    Struktur controllers, models, dan views yang konsisten tanpa magic tersembunyi — menjaga AI tetap presisi tanpa halusinasi, sekaligus nyaman dilanjutkan ngoding manual.
   </Card>
-  <Card title="Performa Go" icon="rocket">
-    Binary compiled, concurrent secara bawaan. Ribuan request dengan memory MB-an.
+  <Card title="Performa Single-Binary Go" icon="rocket">
+    Dibangun di atas net/http stdlib tanpa CGO. Compile jadi satu file binary ringan, tangani ribuan request dengan RAM hanya beberapa MB.
   </Card>
-  <Card title="Auto Routing" icon="setting">
-    Buat controller, tambah method, langsung jadi route. Tanpa boilerplate.
+  <Card title="Routing Eksplisit & AutoRoute" icon="setting">
+    Padukan radix-tree router berkecepatan tinggi untuk API dengan controller AutoRoute berbasis konvensi untuk aplikasi full-stack.
   </Card>
-  <Card title="Query Builder Ala CI3" icon="list-format">
-    SQL builder ringan dengan method-chaining, lengkap dengan Migrations, Validation, Pagination, serta SQLite + MySQL + PostgreSQL siap pakai.
+  <Card title="Fluent SQL Query Builder" icon="list-format">
+    SQL builder eksplisit dengan Go generics, lengkap dengan Migrations, Validation, Pagination, serta SQLite, MySQL & PostgreSQL siap pakai.
   </Card>
 </CardGrid>

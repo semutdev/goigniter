@@ -20,7 +20,7 @@ const usage = `GoIgniter CLI
 Usage:
   goigniter new <name> [flags]       Create a new project in ./<name>
   goigniter make:controller <name>   Generate a controller (e.g. Products or admin/products)
-  goigniter make:model <name>        Generate a CI3-style model with Query Builder helpers
+  goigniter make:model <name>        Generate a struct model with Query Builder helpers
   goigniter make:migration <name>    Generate a timestamped SQL migration file
   goigniter migrate [flags]          Run all pending database migrations
   goigniter migrate:rollback [flags] Roll back the latest migration batch (or --steps=N)

@@ -62,7 +62,7 @@ goigniter make:controller admin/orders
 
 ### `make:model`
 
-Generates a plain Go struct and CodeIgniter 3-style Query Builder + Pagination functions in `application/models/`:
+Generates a plain Go struct model with Query Builder and Pagination functions in `application/models/`:
 
 ```bash
 # Creates application/models/product.go (FindProductByID, PaginateProducts, CreateProduct, UpdateProduct, DeleteProduct)

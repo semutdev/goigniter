@@ -1,9 +1,9 @@
 ---
 title: Welcome to Goigniter
-description: A simple, fast MVC web framework for Go.
+description: An AI-friendly, human-readable MVC web framework for Go.
 template: splash
 hero:
-  tagline: A lightweight MVC framework for Go. Simple like CodeIgniter, fast like Go.
+  tagline: An AI-friendly, human-readable MVC framework for Go — write clear code by hand or with AI, and ship a single fast binary.
   actions:
     - text: Get Started
       link: /en/guide/01-intro
@@ -24,22 +24,22 @@ import { Badge, Card, CardGrid } from '@astrojs/starlight/components';
 <p style="text-align: center; margin-bottom: 2rem;">
   <Badge text="Latest Release: v1.0.0" variant="tip" size="large" />
   <Badge text="Go 1.24+" variant="note" size="large" />
-  <Badge text="Zero HTTP Deps · No ORM" variant="default" size="large" />
+  <Badge text="Human & AI Friendly · No ORM" variant="default" size="large" />
 </p>
 
 ## Why Goigniter?
 
 <CardGrid stagger>
-  <Card title="MVC Structure" icon="pencil">
-    Controllers, models, views — organized just the way you expect. No magic, no surprises.
+  <Card title="Human & AI Readable MVC" icon="pencil">
+    Predictable controllers, models, and views with zero hidden magic — strict enough to keep AI agents from hallucinating, clean enough to maintain by hand.
   </Card>
-  <Card title="Go Performance" icon="rocket">
-    Compiled binary, concurrent by design. Handle thousands of requests with MBs of memory.
+  <Card title="Single-Binary Performance" icon="rocket">
+    Built on Go's net/http stdlib with zero CGO. Compile once and handle thousands of concurrent requests using megabytes of RAM.
   </Card>
-  <Card title="Auto Routing" icon="setting">
-    Create a controller, add a method, and it becomes a route. No boilerplate.
+  <Card title="Explicit Routes & AutoRoute" icon="setting">
+    Combine microsecond radix-tree routes for APIs with convention-based controller AutoRoute for rapid full-stack apps.
   </Card>
-  <Card title="CI3-Style Query Builder" icon="list-format">
-    Lightweight method-chaining SQL builder with Migrations, Validation, Pagination, and pure-Go SQLite + MySQL + PostgreSQL.
+  <Card title="Fluent SQL Query Builder" icon="list-format">
+    Explicit method-chaining SQL builder with Go generics, Migrations, Validation, Pagination, and pure-Go SQLite, MySQL & PostgreSQL.
   </Card>
 </CardGrid>

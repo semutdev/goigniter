@@ -1,11 +1,11 @@
 ---
 title: Query Builder
-description: Membangun SQL query dengan method chaining bergaya CodeIgniter 3 di Goigniter.
+description: Membangun SQL query yang eksplisit dan type-safe dengan fluent method chaining di Goigniter.
 sidebar:
   order: 8
 ---
 
-Goigniter menyediakan Query Builder ringan bergaya CodeIgniter 3 (`system/libraries/database`). Halaman ini mencakup pattern query umum.
+Goigniter menyediakan Fluent SQL Query Builder tanpa ORM (`system/libraries/database`) lengkap dengan generic helper yang type-safe serta dukungan otomatis lintas SQLite, MySQL, dan PostgreSQL. Halaman ini mencakup pola query yang paling sering dipakai.
 
 ## Query Dasar
 
@@ -59,7 +59,7 @@ config.DB.Table("products").WhereNotIn("category_id", []int{4, 5}).Get(&products
 config.DB.Table("products").WhereNull("deleted_at").Get(&products)
 config.DB.Table("products").WhereNotNull("published_at").Get(&products)
 
-// Helper LIKE dengan posisi wildcard ala CI3 ("both" default, "before", "after", "none")
+// Helper LIKE dengan pengaturan posisi wildcard ("both" default, "before", "after", "none")
 config.DB.Table("products").Like("name", "coffee").Get(&products)
 config.DB.Table("products").Like("sku", "COF-", "after").OrLike("name", "espresso").Get(&products)
 config.DB.Table("products").NotLike("name", "decaf").Get(&products)
@@ -68,7 +68,7 @@ config.DB.Table("products").NotLike("name", "decaf").Get(&products)
 config.DB.Table("products").WhereBetween("price", 10, 50).Get(&products)
 config.DB.Table("products").WhereNotBetween("stock", 0, 5).Get(&products)
 
-// Grouping kondisi bersarang (setara group_start / group_end di CI3)
+// Grouping kondisi bersarang: WHERE status = 'active' AND (category_id = 1 OR featured = true)
 config.DB.Table("products").
 	Where("status", "active").
 	WhereGroup(func(q *database.Builder) {
@@ -156,7 +156,7 @@ err := config.DB.Table("products").Where("id", id).UpdateStruct(&product)
 err := config.DB.Table("products").Where("id", id).Update(map[string]any{"price": 3.00})
 err := config.DB.Table("products").Where("id", id).Delete()
 
-// Batch Insert & Batch Update (setara insert_batch / update_batch CI3)
+// Batch Insert & Batch Update dalam satu statement SQL
 err := config.DB.Table("products").InsertBatch([]map[string]any{
 	{"name": "Latte", "price": 3.50},
 	{"name": "Mocha", "price": 4.00},

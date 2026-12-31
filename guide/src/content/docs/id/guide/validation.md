@@ -3,9 +3,9 @@ title: Validasi (Validation)
 description: Validasi HTML form, query parameter, dan JSON request di Goigniter.
 ---
 
-Goigniter menyediakan library validasi bergaya CodeIgniter 3 (`system/libraries/validation`) yang terintegrasi langsung dengan `core.Context`. Mendukung form HTML, query string, map, maupun struct JSON tanpa dependency eksternal.
+Goigniter menyediakan library validasi bawaan tanpa dependency eksternal (`system/libraries/validation`) yang terintegrasi langsung dengan `core.Context`. Mendukung form HTML, query string, map, maupun struct JSON.
 
-## Validasi Form (Gaya `SetRules` CI3)
+## Validasi Form & Query
 
 Gunakan `c.ValidateForm` di controller atau route handler untuk memvalidasi input form atau query:
 
@@ -38,8 +38,8 @@ func (u *Users) Store() error {
 }
 ```
 
-:::tip[Mendukung Sintaks Kurung Siku CodeIgniter 3]
-Terbiasa dengan CI3? Baik sintaks titik dua (`min_length:8|matches:password`) maupun kurung siku ala CI3 (`min_length[8]|matches[password]`) bisa dipakai langsung, dan `v.SetRules(...)` tersedia sebagai alias `v.Rule(...)`.
+:::tip[Sintaks Titik Dua & Kurung Siku]
+Baik sintaks titik dua (`min_length:8|matches:password`) maupun kurung siku (`min_length[8]|matches[password]`) dapat dipakai secara bergantian, dan `v.SetRules(...)` tersedia sebagai alias `v.Rule(...)`.
 :::
 
 ### Menampilkan Pesan Error di Template HTML
@@ -99,7 +99,7 @@ Contoh response JSON saat gagal validasi (`422 Unprocessable Entity`):
 
 Field opsional (tanpa `required`) otomatis melewati pengecekan rule lain saat nilainya kosong.
 
-| Rule | Alias / Padanan CI3 | Keterangan |
+| Rule | Alias / Sintaks Alternatif | Keterangan |
 |---|---|---|
 | `required` | `required` | Wajib diisi (untuk `bool` harus `true`; untuk angka non-pointer tidak boleh `0`) |
 | `email` | `valid_email` | Format alamat email valid (`user@example.com`) |

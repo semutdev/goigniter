@@ -1,4 +1,4 @@
-// Package validation provides CodeIgniter 3-inspired form, map, and struct validation.
+// Package validation provides zero-dependency form, query, map, and struct validation.
 package validation
 
 import (

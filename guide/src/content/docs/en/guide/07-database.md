@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-Goigniter uses a built-in CodeIgniter 3-style **Query Builder** (`system/libraries/database`) without an ORM. **SQLite**, **MySQL**, and **PostgreSQL** are supported out of the box — all pure Go (`CGO_ENABLED=0`).
+Goigniter uses a built-in **Fluent SQL Query Builder** (`system/libraries/database`) without an ORM. **SQLite**, **MySQL**, and **PostgreSQL** are supported out of the box — all pure Go (`CGO_ENABLED=0`).
 
 ## Supported Drivers & Configuration
 
@@ -100,9 +100,9 @@ goigniter migrate:status
 
 Projects created with `goigniter new` store migrations in `database/migrations/` and run pending migrations automatically on startup via `migration.New(config.DB)`. See [Migrations](/en/guide/migrations) for full details.
 
-## Models (CodeIgniter 3 Style)
+## Plain Struct Models
 
-Models are plain Go structs mapped via `db` (or `json`) tags, paired with Query Builder functions. You can scaffold one with the CLI:
+Models are plain Go structs mapped via `db` (or `json`) tags, paired with explicit Query Builder functions. You can scaffold one with the CLI:
 
 ```bash
 goigniter make:model Product

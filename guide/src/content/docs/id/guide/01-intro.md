@@ -1,61 +1,50 @@
 ---
 title: Mengapa Goigniter?
-description: Framework MVC ringan untuk Go dengan kesederhanaan ala CodeIgniter.
+description: Framework web MVC untuk Go yang ramah AI, mudah dibaca manusia, dan dibangun di atas net/http stdlib.
 sidebar:
   order: 1
 ---
 
-Go adalah bahasa yang luar biasa untuk membangun aplikasi web. Binary-nya kecil, ribuan request concurrent bisa ditangani dengan mudah, dan standard library-nya (`net/http`) sudah mencakup sebagian besar kebutuhan HTTP.
+Go adalah bahasa yang sangat kuat untuk aplikasi web: hasil kompilasinya berupa satu file binary yang ringkas, sanggup menangani ribuan request paralel dengan konsumsi RAM kecil, dan memiliki `net/http` standard library yang matang.
 
-Tapi membangun aplikasi web dari nol di Go sering berarti menulis boilerplate yang sama berulang kali — routing request, parsing parameter, render template, query database.
+Namun di ekosistem Go, developer sering dihadapkan pada dua ekstrem:
+- **Micro-router polosan**, di mana setiap project harus merakit ulang struktur folder, validasi, pembaca `.env`, session, dan koneksi database sendiri-sendiri.
+- **Stack berbasis ORM berat**, di mana abstraksi berlapis sering menyulitkan debugging saat query mulai kompleks.
 
-Goigniter menangani tugas-tugas umum ini sehingga kamu bisa fokus membangun aplikasi.
+Goigniter hadir di titik tengah yang ideal: **framework MVC lengkap (*batteries-included*) di atas `net/http` yang ramah AI sekaligus jernih untuk dikoding manual**.
 
-## Yang Dibutuhkan Setiap Aplikasi Web
+## Dirancang untuk Kolaborasi Programmer & AI
 
-Setiap aplikasi web butuh hal yang sama:
+Saat ini banyak project dimulai atau dipercepat bersama AI coding agent, lalu dilanjutkan, di-debug, dan dirawat secara manual oleh tim developer. Arsitektur Goigniter sengaja dirancang agar unggul di kedua sisi tersebut:
 
-- Routing request ke handler
-- Parsing form data, query parameter, JSON body
-- Rendering HTML template
-- Koneksi database
-- Manajemen session
+1. **Struktur MVC Baku = Minim Halusinasi bagi AI** — Karena posisi `controllers/`, `models/`, `views/`, dan `migrations/` sudah terstandar dengan tipe statis Go, AI tidak perlu menebak arsitektur project dan setiap kesalahan tipe langsung tertangkap oleh compiler Go.
+2. **Kode Eksplisit Tanpa *Magic* ORM = Nyaman Dilanjutkan Manual** — Goigniter memadukan struct Go biasa dengan **Fluent SQL Query Builder** (`db.Table("users").Where(...)`). Alur datanya lurus dan transparan sehingga programmer bisa langsung paham serta melanjutkan koding manual kapan saja.
+3. **Single-Binary Siap Deploy** — Tanpa ketergantungan HTTP eksternal dan seluruh driver database pure-Go (`CGO_ENABLED=0`), aplikasi mudah di-build dan dijalankan di VPS hemat maupun container.
 
-Goigniter menyediakan semua ini sebagai toolkit yang terpadu — tanpa perlu assembling.
+> Terinspirasi dari kepraktisan pola MVC klasik seperti CodeIgniter dan Laravel, Goigniter dirancang ulang secara native untuk model konkurensi Go, keamanan tipe statis, dan kemudahan deploy satu binary.
 
-## Yang Ditawarkan Goigniter
+## Fitur Utama Goigniter
 
-- **Auto-routing** — daftarkan controller, method-nya langsung jadi route
-- **Template engine** — `html/template` dengan helper tambahan (`base_url`, `site_url`, formatting)
-- **Query builder** — method-chaining SQL builder bergaya CodeIgniter 3 (tanpa ORM)
-- **Validation & Pagination** — validasi form/JSON dan pagination bawaan lengkap dengan link HTML/HTMX
-- **Central config** — pembaca `.env` dan konfigurasi terpusat tanpa dependency eksternal
-- **Session management** — session terenkripsi dan signed
-- **Database drivers** — SQLite, MySQL, dan PostgreSQL siap pakai (pure Go, tanpa CGO)
-- **Database migrations** — migrasi skema SQL & Go yang terlacak (`up`, `rollback`, `reset`, `status`)
-- **Middleware pipeline** — global, group, dan controller-level
-- **Production runtime** — graceful shutdown `SIGINT`/`SIGTERM`, `HTTPError` handler terpusat (JSON/HTML), dan structured logging `slog`
-- **Email & Cache** — pure-Go SMTP + mock mailer, serta Memory & File cache yang thread-safe
-- **Upload file** — dengan validasi dan image processing (resize, crop, thumbnail)
-- **Keamanan** — CSRF protection, security headers
-- **CLI tooling** — `goigniter new`, `make:controller`, `make:model`, `make:migration`, dan `migrate`
-- **Skill migrasi agentic** — migrasi CodeIgniter 3 dengan AI agent
-
-## Struktur MVC
-
-Goigniter menggunakan struktur MVC yang sudah dikenal:
-
-- `controllers/` — handle HTTP request
-- `models/` — interaksi database
-- `views/` — render HTML template
+- **Radix Router & AutoRoute** — dukung route REST eksplisit berkecepatan mikrodetik maupun auto-routing controller berbasis konvensi
+- **Fluent SQL Query Builder** — method-chaining SQL yang eksplisit dengan Go generics (`GetAll[T]`, `FirstOf[T]`), tanpa ORM
+- **Driver Database Pure-Go** — **SQLite**, **MySQL**, dan **PostgreSQL** (rebinding `$1, $2` & `RETURNING id`) langsung siap pakai tanpa CGO
+- **Database Migrations** — manajemen versi skema SQL & Go (`up`, `rollback`, `reset`, `status`)
+- **Request & Struct Validation** — validasi form HTML, query parameter, dan struct JSON tanpa dependency eksternal
+- **Pagination** — terintegrasi langsung dengan Query Builder lengkap dengan metadata JSON & link HTML/HTMX
+- **Central Config & `.env`** — pembaca `.env` dan konfigurasi terpusat bawaan
+- **Template Engine** — `html/template` dengan hot reload, layout, dan helper URL/formatting
+- **Keamanan & Session** — proteksi CSRF, Security Headers, serta session cookie terenkripsi (`HMAC-SHA256` + `AES-256-GCM`)
+- **Production Runtime** — graceful shutdown `SIGINT`/`SIGTERM`, `HTTPError` handler terpusat (JSON/HTML), dan structured logging `slog`
+- **Email, Cache & Upload** — pure-Go `SMTPMailer` + `MemoryMailer`, Memory & File cache yang thread-safe, serta upload tervalidasi MIME + image processing
+- **CLI & Legacy Migration Toolkit** — `goigniter new`, `make:*`, `migrate*`, ditambah toolkit agentic opsional untuk memigrasi project CodeIgniter 3 lama
 
 ## Cocok Untuk Siapa?
 
-Goigniter cocok jika:
-- Kamu ingin membangun aplikasi web di Go tanpa menulis boilerplate
-- Kamu suka struktur MVC
-- Kamu familiar dengan CodeIgniter, Laravel, atau framework sejenis
-- Kamu butuh framework ringan — bukan enterprise platform
+Goigniter sangat cocok jika:
+- Kamu menginginkan struktur MVC di Go yang rapi, nyaman ditulis manual, sekaligus akurat saat dibantu AI
+- Kamu lebih menyukai kendali SQL / Query Builder yang eksplisit dibanding ORM berat
+- Kamu familiar dengan alur kerja MVC (seperti CodeIgniter atau Laravel) dan ingin beralih ke performa binary Go tanpa kurva belajar yang berbelit
+- Kamu butuh aplikasi web cepat dan hemat memori yang mudah di-deploy ke server
 
 ---
 

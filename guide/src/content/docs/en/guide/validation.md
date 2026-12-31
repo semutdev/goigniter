@@ -3,9 +3,9 @@ title: Validation
 description: Validate HTML forms, query parameters, and JSON requests in Goigniter.
 ---
 
-Goigniter provides a CodeIgniter 3-inspired validation library (`system/libraries/validation`) integrated directly with `core.Context`. It supports HTML forms, query strings, maps, and JSON structs without external dependencies.
+Goigniter provides a zero-dependency validation library (`system/libraries/validation`) integrated directly with `core.Context`. It supports HTML forms, query strings, maps, and JSON structs out of the box.
 
-## Form Validation (CI3 `SetRules` Style)
+## Form & Query Validation
 
 Use `c.ValidateForm` in your controller or route handler to validate submitted form or query fields:
 
@@ -38,8 +38,8 @@ func (u *Users) Store() error {
 }
 ```
 
-:::tip[CodeIgniter 3 Bracket Syntax]
-Migrating from CI3? Both colon syntax (`min_length:8|matches:password`) and CI3 bracket syntax (`min_length[8]|matches[password]`) work interchangeably, and `v.SetRules(...)` is available as an alias for `v.Rule(...)`.
+:::tip[Colon & Bracket Rule Syntax]
+Both colon syntax (`min_length:8|matches:password`) and bracket syntax (`min_length[8]|matches[password]`) work interchangeably, and `v.SetRules(...)` is available as an alias for `v.Rule(...)`.
 :::
 
 ### Displaying Errors in Templates
@@ -99,7 +99,7 @@ Example `422 Unprocessable Entity` JSON response:
 
 Optional fields (fields without `required`) skip remaining rules when empty.
 
-| Rule | Alias / CI3 Equivalent | Description |
+| Rule | Alias / Bracket Syntax | Description |
 |---|---|---|
 | `required` | `required` | Must not be empty (for `bool` must be `true`; for non-pointer numbers must be non-zero) |
 | `email` | `valid_email` | Valid email address (`user@example.com`) |

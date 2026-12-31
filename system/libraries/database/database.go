@@ -1,4 +1,4 @@
-// Package database provides a CodeIgniter 3-style query builder for database operations.
+// Package database provides a fluent SQL query builder and multi-driver database layer without ORM magic.
 package database
 
 import (
