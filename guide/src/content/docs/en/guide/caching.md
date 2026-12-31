@@ -1,10 +1,6 @@
 ---
 title: Caching
 description: Cache expensive queries and computations in memory or on disk with TTL support in Goigniter.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Goigniter provides a unified caching library (`system/libraries/cache`) with thread-safe **Memory** and **File** drivers, TTL expiration, and type-safe generic helpers — all with zero external dependencies.

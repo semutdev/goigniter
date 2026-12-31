@@ -1,6 +1,6 @@
 # GoIgniter v1.0.0 Roadmap & Issue Plan
 
-> Dokumen target rilis menuju **GoIgniter `v1.0.0`** (production-ready MVP), dimulai dari baseline `v0.4.0` (posisi rilis saat ini: **`v0.7.0`** di `system/core/version.go`).
+> Dokumen target rilis menuju **GoIgniter `v1.0.0`** (production-ready MVP), dimulai dari baseline `v0.4.0` (posisi rilis saat ini: **`v1.0.0`** di `system/core/version.go` — **seluruh milestone selesai ✅**).
 > Lihat juga [analysis-vs-codeigniter3.md](./analysis-vs-codeigniter3.md) untuk pemetaan fitur terhadap CodeIgniter 3.
 
 ---
@@ -197,15 +197,15 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 
 ---
 
-## Milestone 4: `v1.0.0-rc1` → `v1.0.0` — API Freeze, Audit & Release
+## Milestone 4: `v1.0.0-rc1` → `v1.0.0` — API Freeze, Audit & Release ✅
 
 ### Issue 4.1: Public API Audit & Freeze
 - **Labels:** `type:refactor`, `area:core`, `priority:high`, `milestone:v1.0.0`
 - **Goal:** Mengunci seluruh public API sebelum komitmen Semantic Versioning `1.0.0`.
 - **Tasks:**
-  - [ ] Audit naming, parameter order, return error, dan doc comment di `system/core`, `system/middleware`, `system/libraries/*`, dan `system/helpers`
-  - [ ] Bersihkan fungsi deprecated atau duplikat
-  - [ ] Pastikan godoc lengkap untuk seluruh exported symbol utama
+  - [x] Audit naming, parameter order, return error, dan doc comment di `system/core`, `system/middleware`, `system/libraries/*`, dan `system/helpers`
+  - [x] Bersihkan fungsi deprecated atau duplikat
+  - [x] Pastikan godoc lengkap untuk seluruh exported symbol utama
 - **Acceptance Criteria:**
   - Seluruh public API siap dikunci tanpa planned breaking changes untuk seri `v1.x`.
 
@@ -213,9 +213,9 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:test`, `area:security`, `priority:high`, `milestone:v1.0.0`
 - **Goal:** Memverifikasi stabilitas, keamanan, dan performa sebelum rilis final.
 - **Tasks:**
-  - [ ] Jalankan full suite `go test -race ./...` dengan cakupan test kritis di seluruh package `system/` dan `cmd/goigniter/`
-  - [ ] Tambah benchmark untuk radix router, context pool, dan query builder
-  - [ ] Audit ulang CSRF, session encryption, upload validation, security headers, dan SQL identifier guard
+  - [x] Jalankan full suite `go test -race ./...` dengan cakupan test kritis di seluruh package `system/` dan `cmd/goigniter/`
+  - [x] Tambah benchmark untuk radix router, context pool, dan query builder
+  - [x] Audit ulang CSRF, session encryption, upload validation, security headers, dan SQL identifier guard
 - **Acceptance Criteria:**
   - Zero race condition, seluruh test & contoh (`examples/*`, `starter/`) compile dan lulus uji.
 
@@ -223,10 +223,10 @@ GoIgniter sengaja **tidak menyediakan ORM**. Akses database memakai CI3-style Qu
 - **Labels:** `type:docs`, `area:release`, `priority:high`, `milestone:v1.0.0`
 - **Goal:** Menyelesaikan kesiapan publikasi framework `v1.0.0`.
 - **Tasks:**
-  - [ ] Sinkronkan `starter/`, `examples/*`, dan `guide/` dengan API final `v1.0.0`
-  - [ ] Update `README.md` (hapus banner *"Under Development / Not recommended for production"*, perbarui fitur & quick start)
-  - [ ] Tambah `CHANGELOG.md` (Keep a Changelog format) dan `CONTRIBUTING.md`
-  - [ ] Update `system/core/version.go` → `1.0.0-rc1`, uji coba, lalu rilis tag `v1.0.0`
+  - [x] Sinkronkan `starter/`, `examples/*`, dan `guide/` dengan API final `v1.0.0`
+  - [x] Update `README.md` (hapus banner *"Under Development / Not recommended for production"*, perbarui fitur & quick start)
+  - [x] Tambah `CHANGELOG.md` (Keep a Changelog format) dan `CONTRIBUTING.md`
+  - [x] Update `system/core/version.go` → `1.0.0`, uji coba menyeluruh, lalu rilis tag `v1.0.0`
 - **Acceptance Criteria:**
   - Tag `v1.0.0` terbit di GitHub dengan dokumentasi lengkap, `CHANGELOG.md`, dan CI hijau.
 

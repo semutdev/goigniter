@@ -1,10 +1,6 @@
 ---
 title: Email (SMTP)
 description: Send plain-text, HTML template, and attachment emails over SMTP and test with MemoryMailer in Goigniter.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Goigniter includes a zero-dependency email library (`system/libraries/email`) featuring a `Mailer` interface, a pure-Go `SMTPMailer` (STARTTLS & implicit TLS/465, `CC`/`BCC`, HTML templates, file attachments, header-injection protection), and an in-memory `MemoryMailer` for fast unit tests.

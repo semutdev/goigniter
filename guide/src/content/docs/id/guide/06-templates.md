@@ -1,179 +1,79 @@
 ---
 title: Template Engine
-description: Rendering template HTML di Goigniter.
+description: Rendering template HTML, layout, dan partial di Goigniter.
 sidebar:
   order: 6
 ---
 
-Goigniter menggunakan Go `html/template` untuk rendering HTML. Template adalah file HTML dengan tag action.
+Goigniter menggunakan `html/template` bawaan Go dengan fitur global cross-file parsing, hot reload saat development, serta fungsi helper template siap pakai (`helpers.AllTemplateFuncs()`).
 
-## Rendering Dasar
+## Memuat & Merender View
+
+Muat direktori view di `main.go`:
 
 ```go
-type Welcome struct {
-    core.Controller
-}
-
-func (w *Welcome) Index() {
-    w.Ctx.View("welcome", core.Map{
-        "Title": "Welcome",
-    })
+if err := app.LoadTemplatesWithFuncs("./application/views", cfg.Debug(), helpers.AllTemplateFuncs()); err != nil {
+	log.Fatalf("Gagal memuat template: %v", err)
 }
 ```
 
-Ini merender `application/views/welcome.html`.
+Render view dari controller atau route handler:
 
-## Lokasi Template
-
-Template dimuat dari direktori `application/views/`. Subdirektori didukung:
-
-```
-application/views/
-├── welcome.html
-├── products/
-│   ├── index.html
-│   └── detail.html
-└── admin/
-    └── dashboard.html
+```go
+func (w *Welcome) Index() error {
+	return w.Ctx.View("welcome", core.Map{
+		"Title": "Selamat Datang di GoIgniter",
+	})
+}
 ```
 
-## Syntax Template
+Kode di atas merender `application/views/welcome.html` (status HTTP 200). Gunakan `c.ViewWithCode(code, name, data)` untuk status HTTP tertentu (mis. `404` atau `422`), atau `c.Render(name, data)` untuk merender partial menjadi `string`.
 
-Go template menggunakan `{{ }}` untuk action:
+## Partials & Layouts
+
+Seluruh file di `application/views/` diparsing secara global sehingga partial lintas folder dapat langsung dipanggil dengan `{{template "..." .}}`:
 
 ```html
-<!DOCTYPE html>
-<html>
+<!-- application/views/admin/partials/_header.html -->
+{{define "_header"}}
 <head>
-    <title>{{ .Title }}</title>
+    <meta charset="utf-8">
+    <title>{{.Title}} - {{.AppName}}</title>
+    <link rel="stylesheet" href='{{ base_url "/static/css/style.css" }}'>
 </head>
-<body>
-    <h1>{{ .Title }}</h1>
-    <p>Welcome to Goigniter!</p>
-</body>
-</html>
-```
-
-### Variable
-
-```html
-<h1>{{ .Title }}</h1>
-<p>{{ .User.Name }}</p>
-```
-
-### Loops
-
-```html
-<ul>
-{{ range .Products }}
-    <li>{{ .Name }} - {{ .Price }}</li>
-{{ end }}
-</ul>
-```
-
-### Conditional
-
-```html
-{{ if .IsLoggedIn }}
-    <p>Selamat datang, {{ .User.Name }}!</p>
-{{ else }}
-    <a href="/login">Login</a>
-{{ end }}
-```
-
-## Layouts (Template Inheritance)
-
-Layout utama:
-
-```html
-<!-- application/views/layouts/main.html -->
-<!DOCTYPE html>
-<html>
-<head>
-    <title>{{ .Title }} - My App</title>
-</head>
-<body>
-    <header>
-        <h1>My App</h1>
-    </header>
-    <main>
-        {{template "content" .}}
-    </main>
-</body>
-</html>
-```
-
-Konten yang menggunakan layout:
-
-```html
-{{template "layouts/main" .}}
-
-{{define "content"}}
-    <h2>Products</h2>
-    <ul>
-    {{range .Products}}
-        <li>{{.Name}} - {{.Price}}</li>
-    {{end}}
-    </ul>
 {{end}}
 ```
 
-## Helper Bawaan
-
-### base_url
-
 ```html
-<link rel="stylesheet" href='{{ helper "base_url" "/static/css/style.css" }}'>
+<!-- application/views/admin/dashboard.html -->
+<!DOCTYPE html>
+<html lang="id">
+{{template "_header" .}}
+<body>
+    <h1>{{.Title}}</h1>
+    <p>Halo, {{ default "Tamu" .User.FullName }}!</p>
+</body>
+</html>
 ```
 
-### site_url
+## Fungsi Helper Bawaan di Template
 
-```html
-<a href='{{ helper "site_url" "/products/detail/5" }}'>Detail</a>
-```
+Saat memakai `helpers.AllTemplateFuncs()`, fungsi berikut bisa langsung dipanggil di dalam `{{ ... }}`:
 
-### is_active
-
-```html
-<a href="/" class='{{ helper "is_active" "/" "active" }}'>Home</a>
-```
-
-### excerpt
-
-Memotong teks:
-
-```html
-<p>{{ helper "excerpt" .Description 100 }}</p>
-```
-
-### date
-
-Format waktu:
-
-```html
-<p>{{ helper "date" .CreatedAt "2006-01-02" }}</p>
-```
-
-### nl2br
-
-Newline ke `<br>`:
-
-```html
-<p>{{ helper "nl2br" .Description }}</p>
-```
-
-## JSON Response
-
-```go
-func (p *Product) Index() {
-    products := getProducts()
-    p.Ctx.JSON(200, core.Map{
-        "success": true,
-        "data":    products,
-    })
-}
-```
+| Fungsi | Contoh | Keterangan |
+|---|---|---|
+| `base_url` | `{{ base_url "/static/app.js" }}` | `http://localhost:8080/static/app.js` |
+| `site_url` | `{{ site_url "/users/edit/5" }}` | `http://localhost:8080/users/edit/5` |
+| `asset_url` | `{{ asset_url "img/logo.png" }}` | `http://localhost:8080/public/img/logo.png` |
+| `upper` / `lower` | `{{ upper .Code }}` | Mengubah huruf menjadi kapital / kecil |
+| `title` | `{{ title .Role }}` | Kapitalisasi awal kata (`admin` → `Admin`) |
+| `trim` | `{{ trim .Input }}` | Menghapus spasi di awal & akhir teks |
+| `contains` | `{{ if contains .Email "@company.com" }}` | Mengecek kemunculan substring |
+| `replace` | `{{ replace .Slug "-" " " }}` | Mengganti seluruh kemunculan teks |
+| `default` | `{{ default "-" .Phone }}` | Nilai cadangan jika kosong/`nil`/`0` |
+| `safe` | `{{ safe .TrustedHTML }}` | Menandai string sebagai `template.HTML` (jangan dipakai untuk input user mentah!) |
+| `eq` / `ne` | `{{ if eq .Role "admin" }}` | Perbandingan sama dengan / tidak sama dengan |
 
 ---
 
-Lanjut ke [Database](/id/guide/07-database) untuk koneksi SQLite dan MySQL.
+Lanjut ke [Database](/id/guide/07-database) untuk koneksi SQLite, MySQL, dan PostgreSQL.

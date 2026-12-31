@@ -4,11 +4,29 @@ description: Riwayat versi dan catatan rilis Goigniter.
 sidebar:
   order: 12
   badge:
-    text: v0.7.0
+    text: v1.0.0
     variant: tip
 ---
 
-Versi saat ini: **`v0.7.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [Roadmap v1.0.0](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+Versi saat ini: **`v1.0.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [Roadmap v1.0.0](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+
+---
+
+## v1.0.0 — 2026-12-31
+
+### Ditambahkan
+- **Pembekuan Public API Stabil `v1.0.0`**: mengunci dan mengaudit seluruh package publik di `system/core`, `system/middleware`, `system/libraries/*` (`database`, `migration`, `validation`, `pagination`, `session`, `upload`, `cache`, `email`, `log`), `system/helpers`, serta `cmd/goigniter` dengan jaminan Semantic Versioning.
+- **Cakupan Unit Test & Benchmark Penuh di `system/`**: menambahkan unit test untuk `system/helpers`, `system/libraries/database/drivers`, dan penguatan CSRF di `system/middleware`, serta benchmark untuk radix router/context pool dan Query Builder.
+- **Panduan Kontributor** (`CONTRIBUTING.md`): mendokumentasikan prinsip desain utama (`net/http` stdlib, Tanpa ORM secara desain, tanpa CGO, SemVer `v1.x`), struktur repositori, dan alur verifikasi.
+
+### Diubah
+- **Sinkronisasi Penuh Dokumentasi & Contoh**: memperbarui panduan **Templates**, **Helpers & Security**, **File Upload**, **Middleware**, dan **Agentic Migration** (EN & ID), `starter/` (dukungan SQLite/MySQL/PostgreSQL lewat `core.LoadConfig`), `examples/autoroute`, `examples/full-crud`, serta `README.md` untuk rilis `v1.0.0`.
+- Mengganti `strings.Title` yang deprecated di `system/helpers/template.go` dengan implementasi title-case UTF-8.
+
+### Keamanan & Perbaikan
+- Penguatan middleware CSRF (`system/middleware/csrf.go`): validasi format hex ketat pada cookie `csrf_token`, HTML escaping di `CSRFFormField`/`CSRFMetaTag`, dan perbandingan token via `crypto/subtle.ConstantTimeCompare`.
+- Proteksi konkurensi `sync.RWMutex` pada `helpers.BaseURL()` / `helpers.Init()` serta penambahan `helpers.Reset()`.
+- Perbaikan `app.Static(prefix, root)` memakai `http.StripPrefix` tanpa memodifikasi `c.Request.URL.Path` dan menambahkan dukungan `HEAD`.
 
 ---
 

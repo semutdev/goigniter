@@ -1,99 +1,107 @@
 ---
 title: Agentic Migration
-description: Migrasi project CodeIgniter 3 ke Goigniter dengan AI agent.
+description: Migrasi project CodeIgniter 3 ke Goigniter menggunakan AI agent dan CLI helper deterministik.
 sidebar:
   order: 11
 ---
 
-Goigniter menyertakan skill agentic untuk migrasi otomatis dari CodeIgniter 3. Skill ini dipasang sebagai file prompt yang bisa diikuti AI coding agent (Claude Code, Codex, Antigravity) untuk memigrasi project CI3.
+Goigniter menyertakan skill agentic (`skills/ci3-to-goigniter`) untuk memigrasi aplikasi PHP CodeIgniter 3 ke Goigniter secara sistematis, hemat token, dan bebas halusinasi API. Skill ini menggabungkan CLI helper Go deterministik dengan referensi pemetaan API lengkap untuk AI coding agent (Claude Code, Codex, Antigravity).
 
 ## Instalasi
 
-Pasang skill untuk AI agent kamu:
+Clone atau salin direktori `skills/ci3-to-goigniter` lalu daftarkan ke AI coding agent yang kamu gunakan:
 
 ### Claude Code
 
 ```bash
-mkdir -p ~/.claude/skills/
-curl -o ~/.claude/skills/ci3-to-goigniter.md https://raw.githubusercontent.com/semutdev/goigniter/main/skills/ci3-to-goigniter/SKILL.md
+mkdir -p ~/.claude/skills
+ln -s /path/to/goigniter/skills/ci3-to-goigniter ~/.claude/skills/ci3-to-goigniter
 ```
 
-### Codex
+### Codex / Agent Workspaces
 
 ```bash
-mkdir -p .codex/skills/
-curl -o .codex/skills/ci3-to-goigniter.md https://raw.githubusercontent.com/semutdev/goigniter/main/skills/ci3-to-goigniter/SKILL.md
+mkdir -p ~/.agents/skills
+ln -s /path/to/goigniter/skills/ci3-to-goigniter ~/.agents/skills/ci3-to-goigniter
 ```
 
-### Antigravity
+### Antigravity / Gemini CLI
 
-Tambah file skill ke direktori `.antigravity/skills/` project kamu.
+```bash
+mkdir -p ~/.gemini/antigravity-cli/skills
+ln -s /path/to/goigniter/skills/ci3-to-goigniter ~/.gemini/antigravity-cli/skills/ci3-to-goigniter
+```
 
-Setelah instalasi, minta AI agent kamu:
-> "Run the CI3 to Goigniter migration skill"
+Setelah terpasang, instruksikan AI agent kamu:
+> "Gunakan skill `ci3-to-goigniter` untuk memigrasi `/path/to/ci3-app` ke `./myapp`"
 
 ## Workflow Migrasi
 
-Skill mengikuti 6 fase:
+Skill mengikuti prosedur 6 fase berurutan:
 
 | Fase | Deskripsi |
 |------|-----------|
-| 1. Analyze | Scan struktur kode CI3 |
-| 2. Plan | Petakan setiap komponen CI3 ke Goigniter |
-| 3. Config | Migrasi database, environment, dan konfigurasi |
-| 4. Models | Konversi model CI3 ke struct Go biasa & fungsi Query Builder |
-| 5. Controllers | Konversi controller CI3 dengan routes |
-| 6. Views | Konversi template PHP ke Go templates |
+| 1. Discovery & Inventory | Scan struktur kode CI3 dan buat daftar inventaris migrasi |
+| 2. Schema & Models | Konversi skema SQL dan model CI3 ke struct Go & fungsi Query Builder |
+| 3. Views & Assets | Konversi template PHP (`.php`) ke Go `html/template` (`.html`) |
+| 4. Controllers & Logic | Porting controller CI3, aturan validasi, dan alur session |
+| 5. Routes & Middleware | Atur `AutoRoute` / route eksplisit, CSRF, session, dan security headers |
+| 6. Verification & Test | Kompilasi, jalankan migrasi database, dan uji seluruh endpoint |
 
 ## Pemetaan Migrasi
 
-### Controllers
+### Controllers & Sessions
 
 | CI3 | Goigniter |
 |-----|-----------|
-| `$this->load->view()` | `w.Ctx.View()` |
-| `$this->input->post()` | `w.Ctx.FormValue()` |
-| `$this->input->get()` | `w.Ctx.Query()` |
-| `$this->uri->segment()` | `w.Ctx.Param()` |
-| `$this->session->userdata()` | `helpers.SessionGet()` |
-| `redirect()` | `w.Ctx.Redirect()` |
+| `application/controllers/` | `application/controllers/` |
+| `$this->load->view('home', $data)` | `w.Ctx.View("home", core.Map{...})` |
+| `$this->input->post('name')` | `w.Ctx.FormValue("name")` |
+| `$this->input->get('q')` | `w.Ctx.Query("q")` |
+| `$this->uri->segment(3)` | `w.Ctx.Param("id")` |
+| `$this->session->userdata('user_id')` | `session.Get(w.Ctx).GetString("user_id")` |
+| `$this->session->set_flashdata('ok', 'Tersimpan')` | `session.SetFlash(w.Ctx, "ok", "Tersimpan")` |
+| `redirect('/login')` | `w.Ctx.Redirect(302, "/login")` |
 
-### Models
+### Models & Query Builder
 
 | CI3 | Goigniter |
 |-----|-----------|
-| `$this->db->get()` | `config.DB.Table(...).Get()` |
-| `$this->db->get_where()` | `config.DB.Table(...).Where(...).Get()` |
-| `$this->db->insert()` | `config.DB.Table(...).Insert()` |
-| `$this->db->update()` | `config.DB.Table(...).Where(...).Update()` |
-| `$this->db->delete()` | `config.DB.Table(...).Where(...).Delete()` |
-| `$this->db->query()` | `config.DB.Query()` |
+| `$this->db->get('users')` | `db.Table("users").Get(&users)` |
+| `$this->db->get_where('users', ['id' => $id])` | `db.Table("users").Where("id", id).First(&user)` |
+| `$this->db->like('name', $q)` | `db.Table("users").Like("name", q).Get(&users)` |
+| `$this->db->insert('users', $data)` | `db.Table("users").Insert(data)` |
+| `$this->db->update('users', $data, ['id' => $id])` | `db.Table("users").Where("id", id).Update(data)` |
+| `$this->db->delete('users', ['id' => $id])` | `db.Table("users").Where("id", id).Delete()` |
+| `$this->db->query($sql, $binds)` | `db.Query(sql, binds...).Get(&rows)` |
 
-### Views
+### Views (`html/template`)
 
 | CI3 | Goigniter |
 |-----|-----------|
 | `<?= $title ?>` | `{{ .Title }}` |
-| `<?php foreach(): ?>` | `{{ range .Items }}` |
-| `<?php if(): ?>` | `{{ if .Cond }}` |
-| `<?= base_url() ?>` | `helper "base_url"` |
-| `<?= site_url() ?>` | `helper "site_url"` |
+| `<?php foreach ($items as $item): ?>` | `{{ range .Items }}` |
+| `<?php if ($cond): ?>` | `{{ if .Cond }}` |
+| `<?= base_url('css/app.css') ?>` | `{{ base_url "css/app.css" }}` |
+| `<?= site_url('users') ?>` | `{{ site_url "users" }}` |
 
-## CLI Tool
+## CLI Helper Toolkit (Hemat Token)
 
-Repository menyertakan CLI migration:
+Di dalam repositori Goigniter, `skills/ci3-to-goigniter` menyediakan CLI helper berbasis Go untuk menangani inspeksi dan transpilasi mekanis tanpa menghabiskan token LLM:
 
 ```bash
-go run setup/migration/main.go --source=/path/to/ci3-project --output=./migrated-app
+# 1. Analisis struktur project CI3 lama & buat laporan inventaris
+go run ./skills/ci3-to-goigniter inspect -h
+
+# 2. Konversi DDL SQL menjadi struct model Go & helper Query Builder
+go run ./skills/ci3-to-goigniter sql2struct -h
+
+# 3. Transpilasi file view PHP CI3 (.php) menjadi Go html/template (.html)
+go run ./skills/ci3-to-goigniter view2gotpl -h
 ```
 
 ## Catatan Penting
 
-- Migration assistant membantu translasi kode, tapi review manual tetap penting
-- Logika autentikasi dan otorisasi mungkin perlu penyesuaian
-- Library CI3 kustom perlu translasi manual
-- Uji aplikasi hasil migrasi secara menyeluruh sebelum deploy
-
----
-
-Migrasi project lama adalah kesempatan untuk modernisasi. Goigniter menjembatani pattern familiar dengan performa Go.
+- Toolkit migrasi mempercepat konversi mekanis, namun review manual tetap wajib dilakukan untuk logika bisnis dan otorisasi.
+- Hash password lama berbasis MD5/SHA1 pada aplikasi CI3 lawas sebaiknya di-upgrade bertahap ke `bcrypt` (`golang.org/x/crypto/bcrypt`).
+- Uji seluruh endpoint, form berproteksi CSRF, dan migrasi SQL secara menyeluruh sebelum deploy ke production.

@@ -28,7 +28,12 @@ Response
 ## Middleware Bawaan
 
 ```go
-import "goigniter/system/middleware"
+import (
+    "time"
+
+    "github.com/semutdev/goigniter/system/core"
+    "github.com/semutdev/goigniter/system/middleware"
+)
 
 func main() {
     app := core.New()
@@ -118,7 +123,7 @@ admin.GET("/users", adminUsers)
 ```go
 package middleware
 
-import "goigniter/system/core"
+import "github.com/semutdev/goigniter/system/core"
 
 func AuthMiddleware() core.Middleware {
     return func(next core.HandlerFunc) core.HandlerFunc {

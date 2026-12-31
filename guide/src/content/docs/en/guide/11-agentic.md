@@ -1,36 +1,39 @@
 ---
 title: Agentic Migration
-description: Migrate CodeIgniter 3 projects to Goigniter using AI agents.
+description: Migrate CodeIgniter 3 projects to Goigniter using AI agents and deterministic helper tools.
 sidebar:
   order: 11
 ---
 
-Goigniter includes an agentic skill for automated migration from CodeIgniter 3. This skill is installed as a prompt file that AI coding agents (Claude Code, Codex, Antigravity) can follow to migrate CI3 projects.
+Goigniter includes an agentic skill (`skills/ci3-to-goigniter`) for migrating legacy PHP CodeIgniter 3 applications to Goigniter with minimal token usage and zero API hallucination. It combines deterministic Go CLI helper scripts with an exhaustive CI3-to-Goigniter mapping reference for AI coding agents (Claude Code, Codex, Antigravity).
 
 ## Installation
 
-Install the skill for your AI agent:
+Clone or download the `skills/ci3-to-goigniter` directory and register it with your AI coding agent:
 
 ### Claude Code
 
 ```bash
-mkdir -p ~/.claude/skills/
-curl -o ~/.claude/skills/ci3-to-goigniter.md https://raw.githubusercontent.com/semutdev/goigniter/main/skills/ci3-to-goigniter/SKILL.md
+mkdir -p ~/.claude/skills
+ln -s /path/to/goigniter/skills/ci3-to-goigniter ~/.claude/skills/ci3-to-goigniter
 ```
 
-### Codex
+### Codex / Agent Workspaces
 
 ```bash
-mkdir -p .codex/skills/
-curl -o .codex/skills/ci3-to-goigniter.md https://raw.githubusercontent.com/semutdev/goigniter/main/skills/ci3-to-goigniter/SKILL.md
+mkdir -p ~/.agents/skills
+ln -s /path/to/goigniter/skills/ci3-to-goigniter ~/.agents/skills/ci3-to-goigniter
 ```
 
-### Antigravity
+### Antigravity / Gemini CLI
 
-Add the skill file to your project's `.antigravity/skills/` directory.
+```bash
+mkdir -p ~/.gemini/antigravity-cli/skills
+ln -s /path/to/goigniter/skills/ci3-to-goigniter ~/.gemini/antigravity-cli/skills/ci3-to-goigniter
+```
 
 After installation, ask your AI agent:
-> "Run the CI3 to Goigniter migration skill"
+> "Use the `ci3-to-goigniter` skill to migrate `/path/to/ci3-app` into `./myapp`"
 
 ## Migration Workflow
 
@@ -38,67 +41,67 @@ The skill follows a 6-phase workflow:
 
 | Phase | Description |
 |-------|-------------|
-| 1. Analyze | Scan the CI3 codebase structure |
-| 2. Plan | Map each CI3 component to Goigniter |
-| 3. Config | Migrate database, environment, and config |
-| 4. Models | Convert CI3 models to plain Go structs & Query Builder functions |
-| 5. Controllers | Convert CI3 controllers with routes |
-| 6. Views | Convert PHP templates to Go templates |
+| 1. Discovery & Inventory | Scan the CI3 codebase structure and produce a migration checklist |
+| 2. Schema & Models | Convert SQL schemas and CI3 models to Go structs & Query Builder functions |
+| 3. Views & Assets | Convert PHP view templates (`.php`) to Go `html/template` files (`.html`) |
+| 4. Controllers & Logic | Port CI3 controllers, validation rules, and session workflows |
+| 5. Routes & Middleware | Configure `AutoRoute` / explicit routes, CSRF, sessions, and security headers |
+| 6. Verification & Test | Compile, run database migrations, and verify endpoints |
 
 ## Migration Mapping
 
-### Controllers
+### Controllers & Sessions
 
 | CI3 | Goigniter |
 |-----|-----------|
 | `application/controllers/` | `application/controllers/` |
-| `$this->load->view()` | `w.Ctx.View()` |
-| `$this->input->post()` | `w.Ctx.FormValue()` |
-| `$this->input->get()` | `w.Ctx.Query()` |
-| `$this->uri->segment()` | `w.Ctx.Param()` |
-| `$this->session->userdata()` | `helpers.SessionGet()` |
-| `redirect()` | `w.Ctx.Redirect()` |
+| `$this->load->view('home', $data)` | `w.Ctx.View("home", core.Map{...})` |
+| `$this->input->post('name')` | `w.Ctx.FormValue("name")` |
+| `$this->input->get('q')` | `w.Ctx.Query("q")` |
+| `$this->uri->segment(3)` | `w.Ctx.Param("id")` |
+| `$this->session->userdata('user_id')` | `session.Get(w.Ctx).GetString("user_id")` |
+| `$this->session->set_flashdata('ok', 'Saved')` | `session.SetFlash(w.Ctx, "ok", "Saved")` |
+| `redirect('/login')` | `w.Ctx.Redirect(302, "/login")` |
 
-### Models
+### Models & Query Builder
 
 | CI3 | Goigniter |
 |-----|-----------|
-| `$this->db->get()` | `config.DB.Table(...).Get()` |
-| `$this->db->get_where()` | `config.DB.Table(...).Where(...).Get()` |
-| `$this->db->insert()` | `config.DB.Table(...).Insert()` |
-| `$this->db->update()` | `config.DB.Table(...).Where(...).Update()` |
-| `$this->db->delete()` | `config.DB.Table(...).Where(...).Delete()` |
-| `$this->db->query()` | `config.DB.Query()` |
+| `$this->db->get('users')` | `db.Table("users").Get(&users)` |
+| `$this->db->get_where('users', ['id' => $id])` | `db.Table("users").Where("id", id).First(&user)` |
+| `$this->db->like('name', $q)` | `db.Table("users").Like("name", q).Get(&users)` |
+| `$this->db->insert('users', $data)` | `db.Table("users").Insert(data)` |
+| `$this->db->update('users', $data, ['id' => $id])` | `db.Table("users").Where("id", id).Update(data)` |
+| `$this->db->delete('users', ['id' => $id])` | `db.Table("users").Where("id", id).Delete()` |
+| `$this->db->query($sql, $binds)` | `db.Query(sql, binds...).Get(&rows)` |
 
-### Views
+### Views (`html/template`)
 
 | CI3 | Goigniter |
 |-----|-----------|
 | `<?= $title ?>` | `{{ .Title }}` |
-| `<?php foreach(): ?>` | `{{ range .Items }}` |
-| `<?php if(): ?>` | `{{ if .Cond }}` |
-| `<?= base_url() ?>` | `helper "base_url"` |
-| `<?= site_url() ?>` | `helper "site_url"` |
+| `<?php foreach ($items as $item): ?>` | `{{ range .Items }}` |
+| `<?php if ($cond): ?>` | `{{ if .Cond }}` |
+| `<?= base_url('css/app.css') ?>` | `{{ base_url "css/app.css" }}` |
+| `<?= site_url('users') ?>` | `{{ site_url "users" }}` |
 
-## Automated CLI Tool
-The repository includes a CLI migration tool:
+## Zero-Token CLI Helper Toolkit
+
+Inside the Goigniter repository, `skills/ci3-to-goigniter` ships deterministic Go CLI tools that handle mechanical inspection and transpilation without spending LLM tokens:
 
 ```bash
-go run setup/migration/main.go --source=/path/to/ci3-project --output=./migrated-app
-```
+# 1. Inspect a legacy CI3 project and generate an inventory report
+go run ./skills/ci3-to-goigniter inspect -h
 
-Flags:
-- `--source` — path to CI3 project directory
-- `--output` — output directory for the Goigniter project
-- `--db-dsn` — database DSN for the new project
+# 2. Generate Go model structs and Query Builder helpers from SQL DDL
+go run ./skills/ci3-to-goigniter sql2struct -h
+
+# 3. Transpile CI3 PHP view files (.php) into Go html/template (.html)
+go run ./skills/ci3-to-goigniter view2gotpl -h
+```
 
 ## Important Notes
 
-- The migration assistant helps with code translation, but manual review is essential
-- Authentication and authorization logic may need adjustments
-- Custom CI3 libraries need manual translation
-- Test the migrated application thoroughly before deploying
-
----
-
-Migrating a legacy project is a great opportunity to modernize. Goigniter bridges the gap between familiar patterns and Go's performance.
+- The migration toolkit accelerates mechanical translation, while manual review remains essential for business rules and authorization checks.
+- Legacy MD5/SHA1 password hashes in older CI3 apps should be upgraded to `bcrypt` (`golang.org/x/crypto/bcrypt`) during login re-hashing.
+- Test all migrated endpoints, CSRF-protected forms, and SQL migrations thoroughly before production deployment.

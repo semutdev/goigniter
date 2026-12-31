@@ -1,21 +1,31 @@
 package config
 
 import (
-	"fmt"
 	"log"
-	"os"
 
+	"github.com/semutdev/goigniter/system/core"
 	"github.com/semutdev/goigniter/system/libraries/database"
 	_ "github.com/semutdev/goigniter/system/libraries/database/drivers"
 )
 
-// DB is the global database instance
+// DB is the global database instance.
 var DB *database.DB
 
-// ConnectDB initializes the database connection
-func ConnectDB() {
-	driver := getEnv("DB_DRIVER", "mysql")
-	dsn := buildDSN(driver)
+// ConnectDB initializes the database connection (supports sqlite, mysql, and postgres).
+func ConnectDB(cfgs ...*core.Config) {
+	var cfg *core.Config
+	if len(cfgs) > 0 && cfgs[0] != nil {
+		cfg = cfgs[0]
+	} else {
+		var err error
+		cfg, err = core.LoadConfig()
+		if err != nil {
+			panic("Failed to load config: " + err.Error())
+		}
+	}
+
+	driver := cfg.DBDriver()
+	dsn := cfg.DBDSN()
 
 	var err error
 	DB, err = database.Open(driver, dsn)
@@ -26,28 +36,5 @@ func ConnectDB() {
 	// Set as global default
 	database.SetDefault(DB)
 
-	log.Println("Database connected!")
-}
-
-func buildDSN(driver string) string {
-	switch driver {
-	case "sqlite":
-		return getEnv("DB_DSN", "./app.db")
-	default:
-		// MySQL
-		host := getEnv("DB_HOST", "127.0.0.1")
-		port := getEnv("DB_PORT", "3306")
-		user := getEnv("DB_USER", "root")
-		password := os.Getenv("DB_PASSWORD")
-		name := getEnv("DB_NAME", "myapp")
-		return fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true",
-			user, password, host, port, name)
-	}
-}
-
-func getEnv(key, fallback string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return fallback
+	log.Printf("Database connected (%s)!", driver)
 }

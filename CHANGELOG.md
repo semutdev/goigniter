@@ -5,6 +5,30 @@ All notable changes to **GoIgniter** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-31
+
+### Added
+- **Stable `v1.0.0` Public API Freeze**: finalized and audited all public packages across `system/core`, `system/middleware`, `system/libraries/*` (`database`, `migration`, `validation`, `pagination`, `session`, `upload`, `cache`, `email`, `log`), `system/helpers`, and `cmd/goigniter` under Semantic Versioning guarantees.
+- **Complete `system/` Test & Benchmark Coverage**:
+  - Unit tests for URL, template, and debug helpers (`system/helpers/helpers_test.go`), database driver registration (`system/libraries/database/drivers/drivers_test.go`), and CSRF cookie/HTML hardening (`system/middleware/csrf_hardening_test.go`) — eliminating `[no test files]` across all framework packages.
+  - HTTP routing, `Context` pooling, and JSON response benchmarks (`system/core/benchmark_test.go`) plus SQLite/PostgreSQL Query Builder compilation & `:memory:` execution benchmarks (`system/libraries/database/benchmark_test.go`).
+- **Contributor Guide** (`CONTRIBUTING.md`): documented core design principles (`net/http` stdlib, No ORM by design, zero CGO, SemVer `v1.x`), repository architecture, verification suite, and PR guidelines.
+
+### Changed
+- **Documentation & Examples Synchronized for `v1.0.0`**:
+  - Rewrote **Templates**, **Helpers & Security**, **File Upload**, **Middleware**, and **Agentic Migration** bilingual guides (`guide/` EN & ID) so every import path and code snippet matches the real `v1.0.0` APIs.
+  - Updated `starter/` to support SQLite (default), MySQL, and PostgreSQL out of the box via `core.LoadConfig()`.
+  - Updated `examples/autoroute` (`Routes()` + `RunGraceful`) and `examples/full-crud` (migrated from `godotenv` to built-in `core.LoadConfig()`).
+  - Updated `README.md` for production `v1.0.0` release (removed pre-1.0 development warning banner).
+- Replaced deprecated `strings.Title` usage in `system/helpers/template.go` (`title` template helper) with a UTF-8 title-casing implementation.
+
+### Security
+- **CSRF Middleware Hardening** (`system/middleware/csrf.go`): validated incoming `csrf_token` cookie format (strict hex length check preventing malformed or injected cookie values from being echoed), escaped HTML attributes in `CSRFFormField` / `CSRFMetaTag`, and switched token verification to `crypto/subtle.ConstantTimeCompare`.
+
+### Fixed
+- Protected lazy initialization and reads/writes of `baseURL` in `system/helpers/url.go` with `sync.RWMutex` (eliminating concurrent request race conditions) and added `helpers.Reset()`.
+- Fixed `Application.Static(prefix, root)` in `system/core/application.go` to serve `GET` and `HEAD` requests via `http.StripPrefix` without mutating `c.Request.URL.Path`, and fixed `printBanner` URL formatting when binding to an explicit host (`127.0.0.1:8080`).
+
 ## [0.7.0] - 2026-12-30
 
 ### Added
@@ -104,6 +128,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release of GoIgniter on Go `net/http` stdlib: `Application`, custom radix-tree router, reflection-based `AutoRoute`, `Context` pool, `TemplateEngine` with hot reload, built-in middleware (`Logger`, `Recovery`, `CORS`, `RateLimit`, `Auth`), cookie sessions with flash messages, Query Builder with pure-Go SQLite and MySQL drivers, `starter/`, and `examples/`.
 
+[1.0.0]: https://github.com/semutdev/goigniter/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/semutdev/goigniter/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/semutdev/goigniter/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/semutdev/goigniter/compare/v0.4.0...v0.5.0

@@ -48,8 +48,8 @@ GoIgniter is a lightweight Go web framework inspired by CodeIgniter 3, built on 
 - **Controllers** (`application/controllers/`): Embed `core.Controller` and register with `core.Register(...)`. `AutoRoute` maps `/:controller/:method` and `/:controller/:method/:id` via reflection, with optional `Routes()`, `AllowedMethods()`, and `MiddlewareFor()`.
 - **Models** (`application/models/`): Plain Go structs with `db` / `json` tags and query functions using `*database.DB` (`db.Table("...")`), following CodeIgniter 3 conventions.
 - **Views** (`application/views/`): Go `html/template` files rendered via `c.View(...)` with hot reload in development.
-- **Database** (`application/config/database.go`): Uses `database.Open(driver, dsn)` (`sqlite` or `mysql`) and `database.SetDefault(db)`.
+- **Database** (`application/config/database.go`): Uses `database.Open(driver, dsn)` (`sqlite`, `mysql`, or `postgres`) and `database.SetDefault(db)`.
 
-## Roadmap
+## Roadmap & Releases
 
-See [docs/roadmap-v1.md](./docs/roadmap-v1.md) for the active milestone plan toward `v1.0.0`.
+See [docs/roadmap-v1.md](./docs/roadmap-v1.md) and [CHANGELOG.md](./CHANGELOG.md) for the `v1.0.0` release history.

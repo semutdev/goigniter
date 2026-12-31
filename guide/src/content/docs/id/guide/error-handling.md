@@ -1,10 +1,6 @@
 ---
 title: Error Handling & Shutdown
 description: Penanganan error HTTP terpusat, negosiasi konten JSON/HTML, dan graceful shutdown server di Goigniter.
-sidebar:
-  badge:
-    text: Baru
-    variant: tip
 ---
 
 Goigniter menyediakan sistem penanganan error terpusat (`core.ErrorHandler` dan `core.HTTPError`) beserta dukungan graceful shutdown bawaan (`app.RunGraceful` dan `app.Shutdown`) agar aman saat restart maupun deploy ke container/VPS.

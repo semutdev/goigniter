@@ -20,7 +20,8 @@ func main() {
 	}
 
 	// Connect to database
-	config.ConnectDB()
+	config.ConnectDB(cfg)
+	defer config.DB.Close()
 
 	// Run seeder if DB_SEED=true (creates tables)
 	if cfg.Bool("DB_SEED") {

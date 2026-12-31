@@ -30,7 +30,12 @@ Middleware is executed in registration order. Each middleware can either pass th
 ## Built-in Middleware
 
 ```go
-import "goigniter/system/middleware"
+import (
+    "time"
+
+    "github.com/semutdev/goigniter/system/core"
+    "github.com/semutdev/goigniter/system/middleware"
+)
 
 func main() {
     app := core.New()
@@ -138,7 +143,7 @@ admin.GET("/users", adminUsers)     // Requires login
 ```go
 package middleware
 
-import "goigniter/system/core"
+import "github.com/semutdev/goigniter/system/core"
 
 func AuthMiddleware() core.Middleware {
     return func(next core.HandlerFunc) core.HandlerFunc {

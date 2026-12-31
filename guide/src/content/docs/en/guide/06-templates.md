@@ -1,224 +1,79 @@
 ---
 title: Template Engine
-description: Rendering HTML templates in Goigniter.
+description: Rendering HTML templates, layouts, and partials in Goigniter.
 sidebar:
   order: 6
 ---
 
-Goigniter uses Go's `html/template` for rendering HTML. Templates are HTML files with embedded action tags.
+Goigniter uses Go's `html/template` with global cross-file parsing, hot reload in development, and built-in template functions (`helpers.AllTemplateFuncs()`).
 
-## Basic Rendering
+## Loading & Rendering Views
+
+Load your views folder in `main.go`:
 
 ```go
-type Welcome struct {
-    core.Controller
-}
-
-func (w *Welcome) Index() {
-    w.Ctx.View("welcome", core.Map{
-        "Title": "Welcome",
-    })
+if err := app.LoadTemplatesWithFuncs("./application/views", cfg.Debug(), helpers.AllTemplateFuncs()); err != nil {
+	log.Fatalf("Failed to load templates: %v", err)
 }
 ```
 
-This renders `application/views/welcome.html`.
-
-## Template Locations
-
-Templates are loaded from the `application/views/` directory. Subdirectories are supported:
-
-```
-application/views/
-├── welcome.html
-├── products/
-│   ├── index.html
-│   └── detail.html
-└── admin/
-    └── dashboard.html
-```
-
-Render by path:
+Render a view from any controller or route handler:
 
 ```go
-w.Ctx.View("products/index", core.Map{})
-w.Ctx.View("admin/dashboard", core.Map{})
+func (w *Welcome) Index() error {
+	return w.Ctx.View("welcome", core.Map{
+		"Title": "Welcome to GoIgniter",
+	})
+}
 ```
 
-## Template Syntax
+This renders `application/views/welcome.html` (with HTTP 200). Use `c.ViewWithCode(code, name, data)` for custom status codes (e.g. `404` or `422`), or `c.Render(name, data)` to render a partial to a `string`.
 
-Go templates use `{{ }}` for actions:
+## Partials & Layouts
+
+Because Goigniter parses all templates into a shared namespace, any view can include partials across subdirectories:
 
 ```html
-<!-- application/views/welcome.html -->
-<!DOCTYPE html>
-<html>
+<!-- application/views/admin/partials/_header.html -->
+{{define "_header"}}
 <head>
-    <title>{{ .Title }}</title>
+    <meta charset="utf-8">
+    <title>{{.Title}} - {{.AppName}}</title>
+    <link rel="stylesheet" href='{{ base_url "/static/css/style.css" }}'>
 </head>
-<body>
-    <h1>{{ .Title }}</h1>
-    <p>Welcome to Goigniter!</p>
-</body>
-</html>
-```
-
-### Variables
-
-```html
-<h1>{{ .Title }}</h1>
-<p>{{ .User.Name }}</p>
-<p>{{ .Count }}</p>
-```
-
-### Loops
-
-```html
-<ul>
-{{ range .Products }}
-    <li>{{ .Name }} - {{ .Price }}</li>
-{{ end }}
-</ul>
-```
-
-### Conditionals
-
-```html
-{{ if .IsLoggedIn }}
-    <p>Welcome back, {{ .User.Name }}!</p>
-{{ else }}
-    <a href="/login">Login</a>
-{{ end }}
-```
-
-## Layouts (Template Inheritance)
-
-Define a layout with `{{template}}`:
-
-```html
-<!-- application/views/layouts/main.html -->
-<!DOCTYPE html>
-<html>
-<head>
-    <title>{{ .Title }} - My App</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body>
-    <header>
-        <h1>My App</h1>
-        <nav>
-            <a href="/">Home</a>
-            <a href="/products">Products</a>
-        </nav>
-    </header>
-
-    <main>
-        {{template "content" .}}
-    </main>
-
-    <footer>
-        <p>&copy; 2025 My App</p>
-    </footer>
-</body>
-</html>
-```
-
-Content template that uses the layout:
-
-```html
-<!-- application/views/products/index.html -->
-{{template "layouts/main" .}}
-
-{{define "content"}}
-    <h2>Products</h2>
-    <ul>
-    {{range .Products}}
-        <li>{{.Name}} - {{.Price}}</li>
-    {{end}}
-    </ul>
 {{end}}
 ```
 
-## Built-in Helpers
-
-### base_url
-
-Generates a public URL:
-
 ```html
-<link rel="stylesheet" href='{{ helper "base_url" "/static/css/style.css" }}'>
-<!-- Output: http://localhost:8080/static/css/style.css -->
+<!-- application/views/admin/dashboard.html -->
+<!DOCTYPE html>
+<html lang="en">
+{{template "_header" .}}
+<body>
+    <h1>{{.Title}}</h1>
+    <p>Welcome back, {{ default "Guest" .User.FullName }}!</p>
+</body>
+</html>
 ```
 
-### site_url
+## Built-in Template Functions
 
-Generates a route URL:
+When initialized with `helpers.AllTemplateFuncs()`, the following functions are available directly inside `{{ ... }}`:
 
-```html
-<a href='{{ helper "site_url" "/products/detail/5" }}'>Detail</a>
-<!-- Output: http://localhost:8080/products/detail/5 -->
-```
-
-### asset_url
-
-Generates a URL for static assets:
-
-```html
-<img src='{{ helper "asset_url" "/images/logo.png" }}'>
-```
-
-### is_active
-
-Returns "active" if the current route matches:
-
-```html
-<a href="/" class='{{ helper "is_active" "/" "active" }}'>Home</a>
-<a href="/products" class='{{ helper "is_active" "/products" "active" }}'>Products</a>
-```
-
-### excerpt
-
-Truncates text to a specified length:
-
-```html
-<p>{{ helper "excerpt" .Description 100 }}</p>
-```
-
-### date
-
-Formats a time value:
-
-```html
-<p>{{ helper "date" .CreatedAt "2006-01-02" }}</p>
-```
-
-### nl2br
-
-Converts newlines to `<br>` tags:
-
-```html
-<p>{{ helper "nl2br" .Description }}</p>
-```
-
-## JSON Response
-
-```go
-func (p *Product) Index() {
-    products := getProducts()
-    p.Ctx.JSON(200, core.Map{
-        "success": true,
-        "data":    products,
-    })
-}
-```
-
-## String Response
-
-```go
-func (w *Welcome) Health() {
-    w.Ctx.String(200, "OK")
-}
-```
+| Function | Example | Output / Description |
+|---|---|---|
+| `base_url` | `{{ base_url "/static/app.js" }}` | `http://localhost:8080/static/app.js` |
+| `site_url` | `{{ site_url "/users/edit/5" }}` | `http://localhost:8080/users/edit/5` |
+| `asset_url` | `{{ asset_url "img/logo.png" }}` | `http://localhost:8080/public/img/logo.png` |
+| `upper` / `lower` | `{{ upper .Code }}` | Uppercase / lowercase string |
+| `title` | `{{ title .Role }}` | Title-cased words (`admin` → `Admin`) |
+| `trim` | `{{ trim .Input }}` | Trims leading/trailing whitespace |
+| `contains` | `{{ if contains .Email "@company.com" }}` | Substring check |
+| `replace` | `{{ replace .Slug "-" " " }}` | Replaces all occurrences |
+| `default` | `{{ default "N/A" .Phone }}` | Fallback when value is empty/`nil`/`0` |
+| `safe` | `{{ safe .TrustedHTML }}` | Marks string as `template.HTML` (never pass untrusted user input!) |
+| `eq` / `ne` | `{{ if eq .Role "admin" }}` | Equality / inequality comparison |
 
 ---
 
-Next: [Database](/en/guide/07-database) for connecting to SQLite and MySQL.
+Next: [Database](/en/guide/07-database) for connecting to SQLite, MySQL, and PostgreSQL.

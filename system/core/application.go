@@ -238,21 +238,22 @@ func (g *Group) wrapHandler(handler HandlerFunc) HandlerFunc {
 	return applyMiddleware(handler, g.middlewares...)
 }
 
-// Static serves static files from the given directory.
+// Static serves static files from the given root directory under prefix (GET and HEAD)
+// without mutating Request.URL.Path so logging middleware sees the original request path.
 func (app *Application) Static(prefix, root string) {
 	if !strings.HasSuffix(prefix, "/") {
 		prefix = prefix + "/"
 	}
 	pattern := prefix + "*filepath"
 
-	fs := http.FileServer(http.Dir(root))
+	fs := http.StripPrefix(prefix, http.FileServer(http.Dir(root)))
 	handler := func(c *Context) error {
-		c.Request.URL.Path = c.Param("filepath")
 		fs.ServeHTTP(c.Response, c.Request)
 		return nil
 	}
 
 	app.router.Add(http.MethodGet, pattern, handler)
+	app.router.Add(http.MethodHead, pattern, handler)
 }
 
 // Register registers a controller with the global registry.
@@ -366,10 +367,15 @@ func printBanner(addr string) {
 	fmt.Printf("%s%s%s\n", blue, Website, reset)
 	fmt.Println()
 
+	serverURL := "http://localhost" + addr
+	if !strings.HasPrefix(addr, ":") && addr != "" {
+		serverURL = "http://" + addr
+	}
+
 	// Print server info
 	fmt.Printf("  Go Version: %s\n", runtime.Version())
 	fmt.Printf("  Platform:   %s/%s\n", runtime.GOOS, runtime.GOARCH)
-	fmt.Printf("  Server:     http://localhost%s\n", addr)
+	fmt.Printf("  Server:     %s\n", serverURL)
 	fmt.Println()
 }
 

@@ -1,10 +1,6 @@
 ---
 title: Caching
 description: Menyimpan hasil query dan komputasi berat di memori atau file disk dengan TTL di Goigniter.
-sidebar:
-  badge:
-    text: Baru
-    variant: tip
 ---
 
 Goigniter menyediakan library caching seragam (`system/libraries/cache`) dengan driver **Memory** dan **File** yang thread-safe, dukungan kedaluwarsa TTL, serta helper generic yang type-safe — sepenuhnya tanpa dependency eksternal.

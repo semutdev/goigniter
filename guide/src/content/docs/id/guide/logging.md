@@ -1,10 +1,6 @@
 ---
 title: Structured Logging
 description: Pencatatan log aplikasi dan HTTP request terstruktur dengan level dan format JSON/teks di Goigniter.
-sidebar:
-  badge:
-    text: Baru
-    variant: tip
 ---
 
 Goigniter menyertakan library structured logging tanpa dependency eksternal (`system/libraries/log`) di atas `log/slog` stdlib Go, lengkap dengan pengaturan level dinamis (`DEBUG`, `INFO`, `WARN`, `ERROR`) serta pilihan output `text` atau `json`.

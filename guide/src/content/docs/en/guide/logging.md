@@ -1,10 +1,6 @@
 ---
 title: Structured Logging
 description: Structured application and HTTP request logging with severity levels and JSON/text output in Goigniter.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Goigniter includes a zero-dependency structured logging library (`system/libraries/log`) built on Go's standard `log/slog`, with dynamic severity levels (`DEBUG`, `INFO`, `WARN`, `ERROR`) and `text` or `json` output formats.

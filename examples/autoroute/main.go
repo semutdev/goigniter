@@ -15,41 +15,41 @@ func main() {
 	app.Use(middleware.Logger())
 	app.Use(middleware.Recovery())
 
-	// Register controllers
+	// Register controllers (the "Controller" suffix is automatically trimmed:
+	// ProductController -> /product, UserController -> /user, DashboardController -> /admin/dashboard)
 	core.Register(&ProductController{})
 	core.Register(&UserController{})
-	core.Register(&DashboardController{}, "admin") // With prefix: /admin/dashboardcontroller
+	core.Register(&DashboardController{}, "admin")
 
 	// Enable auto-routing based on registered controllers
 	app.AutoRoute()
 
-	// You can still add manual routes alongside auto-routes
+	// Manual routes can coexist alongside auto-routes
 	app.GET("/", func(c *core.Context) error {
 		return c.JSON(200, core.Map{
 			"message": "Welcome to GoIgniter AutoRoute Example!",
 			"routes": core.Map{
-				"products": core.Map{
-					"GET /products":          "ProductController.Index()",
-					"GET /products/:id":      "ProductController.Show()",
-					"GET /products/create":   "ProductController.Create()",
-					"POST /products":         "ProductController.Store()",
-					"GET /products/:id/edit": "ProductController.Edit()",
-					"PUT /products/:id":      "ProductController.Update()",
-					"DELETE /products/:id":   "ProductController.Delete()",
-					"GET /products/search":   "ProductController.Search() - custom method",
+				"product": core.Map{
+					"GET /product":            "ProductController.Index()",
+					"GET /product/show/:id":   "ProductController.Show()",
+					"GET /product/create":     "ProductController.Create()",
+					"POST /product/store":     "ProductController.Store()",
+					"GET /product/edit/:id":   "ProductController.Edit()",
+					"POST /product/update/:id": "ProductController.Update()",
+					"POST /product/delete/:id": "ProductController.Delete()",
+					"GET /product/search":     "ProductController.Search()",
 				},
-				"users": core.Map{
-					"GET /users":     "UserController.Index()",
-					"GET /users/:id": "UserController.Show()",
+				"user": core.Map{
+					"GET /user":          "UserController.Index()",
+					"GET /user/show/:id": "UserController.Show()",
 				},
 				"admin": core.Map{
-					"GET /admin/dashboardcontroller": "DashboardController.Index() (with prefix)",
+					"GET /admin/dashboard": "DashboardController.Index() (with prefix)",
 				},
 			},
 		})
 	})
 
-	// Start server
 	port := ":8080"
 	fmt.Println("=================================")
 	fmt.Println("  GoIgniter - AutoRoute Example")
@@ -59,36 +59,46 @@ func main() {
 	fmt.Println()
 	fmt.Println("Auto-generated routes from controllers:")
 	fmt.Println()
-	fmt.Println("ProductController:")
-	fmt.Println("  GET    /productcontroller          → Index()")
-	fmt.Println("  GET    /productcontroller/:id      → Show()")
-	fmt.Println("  GET    /productcontroller/create   → Create()")
-	fmt.Println("  POST   /productcontroller          → Store()")
-	fmt.Println("  GET    /productcontroller/:id/edit → Edit()")
-	fmt.Println("  PUT    /productcontroller/:id      → Update()")
-	fmt.Println("  DELETE /productcontroller/:id      → Delete()")
-	fmt.Println("  GET    /productcontroller/search   → Search()")
+	fmt.Println("ProductController (/product):")
+	fmt.Println("  GET    /product            -> Index()")
+	fmt.Println("  GET    /product/show/:id   -> Show()")
+	fmt.Println("  GET    /product/create     -> Create()")
+	fmt.Println("  POST   /product/store      -> Store()  (mutating verbs default to POST-only)")
+	fmt.Println("  GET    /product/edit/:id   -> Edit()")
+	fmt.Println("  POST   /product/update/:id -> Update()")
+	fmt.Println("  POST   /product/delete/:id -> Delete()")
+	fmt.Println("  GET    /product/search     -> Search()")
 	fmt.Println()
-	fmt.Println("UserController:")
-	fmt.Println("  GET    /usercontroller             → Index()")
-	fmt.Println("  GET    /usercontroller/:id         → Show()")
+	fmt.Println("UserController (/user):")
+	fmt.Println("  GET    /user               -> Index()")
+	fmt.Println("  GET    /user/show/:id      -> Show()")
 	fmt.Println()
 	fmt.Println("DashboardController (admin prefix):")
-	fmt.Println("  GET    /admin/dashboardcontroller  → Index()")
+	fmt.Println("  GET    /admin/dashboard    -> Index()")
 	fmt.Println()
 
-	log.Fatal(app.Run(port))
+	log.Fatal(app.RunGraceful(port))
 }
 
 // =============================================================================
-// Product Controller - Full CRUD Example
+// Product Controller - Full CRUD AutoRoute Example
 // =============================================================================
 
 type ProductController struct {
 	core.Controller
 }
 
-// Index - GET /productcontroller
+// Routes defines custom parameterized route patterns relative to /product.
+func (p *ProductController) Routes() map[string]string {
+	return map[string]string{
+		"Show":   "show/:id",
+		"Edit":   "edit/:id",
+		"Update": "update/:id",
+		"Delete": "delete/:id",
+	}
+}
+
+// Index - GET /product (and /product/index)
 func (p *ProductController) Index() {
 	products := []core.Map{
 		{"id": 1, "name": "Laptop", "price": 15000000},
@@ -101,7 +111,7 @@ func (p *ProductController) Index() {
 	})
 }
 
-// Show - GET /productcontroller/:id
+// Show - GET /product/show/:id
 func (p *ProductController) Show() {
 	id := p.Ctx.Param("id")
 	p.Ctx.JSON(200, core.Map{
@@ -114,18 +124,18 @@ func (p *ProductController) Show() {
 	})
 }
 
-// Create - GET /productcontroller/create (show form)
+// Create - GET /product/create
 func (p *ProductController) Create() {
 	p.Ctx.JSON(200, core.Map{
 		"message": "Show create product form",
 		"form": core.Map{
-			"action": "POST /productcontroller",
+			"action": "POST /product/store",
 			"fields": []string{"name", "price", "description"},
 		},
 	})
 }
 
-// Store - POST /productcontroller (save new product)
+// Store - POST /product/store
 func (p *ProductController) Store() {
 	var input struct {
 		Name  string `json:"name"`
@@ -141,7 +151,7 @@ func (p *ProductController) Store() {
 	})
 }
 
-// Edit - GET /productcontroller/:id/edit (show edit form)
+// Edit - GET /product/edit/:id
 func (p *ProductController) Edit() {
 	id := p.Ctx.Param("id")
 	p.Ctx.JSON(200, core.Map{
@@ -152,13 +162,13 @@ func (p *ProductController) Edit() {
 			"price": 500000,
 		},
 		"form": core.Map{
-			"action": "PUT /productcontroller/" + id,
+			"action": "POST /product/update/" + id,
 			"fields": []string{"name", "price", "description"},
 		},
 	})
 }
 
-// Update - PUT /productcontroller/:id
+// Update - POST /product/update/:id
 func (p *ProductController) Update() {
 	id := p.Ctx.Param("id")
 	var input struct {
@@ -175,7 +185,7 @@ func (p *ProductController) Update() {
 	})
 }
 
-// Delete - DELETE /productcontroller/:id
+// Delete - POST /product/delete/:id
 func (p *ProductController) Delete() {
 	id := p.Ctx.Param("id")
 	p.Ctx.JSON(200, core.Map{
@@ -183,7 +193,7 @@ func (p *ProductController) Delete() {
 	})
 }
 
-// Search - GET /productcontroller/search (custom method)
+// Search - GET /product/search
 func (p *ProductController) Search() {
 	q := p.Ctx.Query("q")
 	p.Ctx.JSON(200, core.Map{
@@ -203,7 +213,13 @@ type UserController struct {
 	core.Controller
 }
 
-// Index - GET /usercontroller
+func (u *UserController) Routes() map[string]string {
+	return map[string]string{
+		"Show": "show/:id",
+	}
+}
+
+// Index - GET /user
 func (u *UserController) Index() {
 	u.Ctx.JSON(200, core.Map{
 		"message": "List all users",
@@ -214,7 +230,7 @@ func (u *UserController) Index() {
 	})
 }
 
-// Show - GET /usercontroller/:id
+// Show - GET /user/show/:id
 func (u *UserController) Show() {
 	id := u.Ctx.Param("id")
 	u.Ctx.JSON(200, core.Map{
@@ -235,7 +251,7 @@ type DashboardController struct {
 	core.Controller
 }
 
-// Index - GET /admin/dashboardcontroller
+// Index - GET /admin/dashboard
 func (d *DashboardController) Index() {
 	d.Ctx.JSON(200, core.Map{
 		"message": "Admin Dashboard",

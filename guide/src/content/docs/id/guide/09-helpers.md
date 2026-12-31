@@ -1,111 +1,126 @@
 ---
-title: Helpers
-description: Fungsi utilitas di Goigniter.
+title: Helpers, Sessions & CSRF
+description: URL helper, session cookie terenkripsi, flash message, token CSRF, dan utilitas debug di Goigniter.
 sidebar:
   order: 9
 ---
 
-Helpers adalah fungsi utilitas yang bisa diakses dari template dan kode Go.
+Halaman ini membahas paket utilitas harian di Goigniter: `system/helpers`, `system/libraries/session`, dan helper CSRF di `system/middleware`.
 
-## Template Helpers
+## URL & Template Helpers (`system/helpers`)
 
-Tersedia di dalam template HTML via fungsi `helper`:
-
-### base_url
-
-```html
-<link rel="stylesheet" href='{{ helper "base_url" "/static/css/style.css" }}'>
-```
-
-### site_url
-
-```html
-<a href='{{ helper "site_url" "/products/detail/5" }}'>Detail</a>
-```
-
-### is_active
-
-```html
-<a href="/" class='{{ helper "is_active" "/" "active" }}'>Home</a>
-```
-
-### excerpt
-
-Memotong teks:
-
-```html
-<p>{{ helper "excerpt" .Description 100 }}</p>
-```
-
-### date
-
-Format waktu:
-
-```html
-<p>{{ helper "date" .CreatedAt "2006-01-02" }}</p>
-```
-
-### nl2br
-
-Newline ke `<br>`:
-
-```html
-<p>{{ helper "nl2br" .Description }}</p>
-```
-
-## Code Helpers
-
-Fungsi yang tersedia di kode Go:
-
-### Session
+Inisialisasi base URL saat aplikasi start:
 
 ```go
-import "goigniter/system/helpers"
+import "github.com/semutdev/goigniter/system/helpers"
 
-// Set session
-helpers.SessionSet(c.Ctx, "user_id", "1")
+helpers.Init(cfg.AppURL())
 
-// Get session
-userId := helpers.SessionGet(c.Ctx, "user_id")
-
-// Delete session
-helpers.SessionDelete(c.Ctx, "user_id")
-
-// Hapus semua session
-helpers.SessionDestroy(c.Ctx)
+home := helpers.BaseURL()                     // "http://localhost:8080"
+edit := helpers.SiteURL("/users/edit/5")      // "http://localhost:8080/users/edit/5"
+logo := helpers.AssetURL("images/logo.png")   // "http://localhost:8080/public/images/logo.png"
 ```
 
-### Enkripsi
+Di dalam template HTML yang dimuat dengan `helpers.AllTemplateFuncs()`:
 
-```go
-token, _ := helpers.Encrypt("data-sensitive")
-decrypted, _ := helpers.Decrypt(token)
-hash, _ := helpers.HashPassword("secret123")
-isValid := helpers.CheckPassword("secret123", hash)
+```html
+<link rel="stylesheet" href='{{ base_url "/static/css/style.css" }}'>
+<a href='{{ site_url "/products/5" }}'>{{ title .Product.Name }}</a>
 ```
 
-### Validasi
+### Debug Helper (`PrintDebug`)
+
+Cetak isi struct, map, atau slice secara rapi ke console saat development:
 
 ```go
-if helpers.ValidEmail("user@example.com") {
-    // email valid
+helpers.PrintDebug(core.Map{"User": user, "Filters": filters})
+```
+
+## Session Cookie Terenkripsi & Flashdata (`system/libraries/session`)
+
+Session di-sign menggunakan **HMAC-SHA256** dan dienkripsi menggunakan **AES-256-GCM** sehingga isi session tidak bisa dibaca maupun dimodifikasi dari sisi browser.
+
+### Inisialisasi
+
+```go
+import "github.com/semutdev/goigniter/system/libraries/session"
+
+session.Init(session.Config{
+	Secret:   cfg.AppKey(), // wajib >= 32 karakter (mis. openssl rand -hex 32)
+	MaxAge:   86400,
+	HttpOnly: true,
+	Secure:   cfg.IsProduction(),
+})
+```
+
+### Membaca & Menyimpan Session
+
+```go
+sess := session.Get(c)
+
+// Simpan data dan tulis cookie
+sess.Set("user_id", 42)
+sess.Set("role", "admin")
+if err := sess.Save(c); err != nil {
+	return err
 }
 
-if helpers.ValidURL("https://example.com") {
-    // URL valid
-}
+// Baca data
+userID := sess.GetInt("user_id")
+role := sess.GetString("role")
+
+// Hapus 1 key atau hancurkan seluruh session saat logout
+sess.Delete("role")
+_ = sess.Save(c)
+
+sess.Destroy(c)
 ```
 
-### CSRF Protection
+### Flash Messages
+
+Flash message hanya bertahan untuk satu request berikutnya dan otomatis terhapus setelah dibaca:
 
 ```go
-token := helpers.CSRFToken(c.Ctx)
-field := helpers.CSRFFieldName()
-if helpers.CSRFValid(c.Ctx, token) {
-    // token valid
-}
+// Sebelum redirect
+session.SetFlash(c, "success", "Profil berhasil diperbarui!")
+return c.Redirect(302, "/profile")
+
+// Pada request berikutnya
+msg := session.GetFlash(c, "success")
+```
+
+## Proteksi CSRF (`system/middleware`)
+
+Aktifkan proteksi CSRF double-submit dengan perbandingan constant-time:
+
+```go
+import "github.com/semutdev/goigniter/system/middleware"
+
+app.Use(middleware.CSRFWithConfig(middleware.CSRFConfig{
+	Secure:  cfg.IsProduction(),
+	Skipper: middleware.CSRFAPISkipper("/api/"),
+}))
+```
+
+Kirim token atau elemen input HTML yang sudah di-escape ke view:
+
+```go
+return c.View("users/form", core.Map{
+	"CSRFToken": middleware.CSRFToken(c),
+	"CSRFField": middleware.CSRFFormField(c), // <input type="hidden" name="csrf_token" value="...">
+	"CSRFMeta":  middleware.CSRFMetaTag(c),   // <meta name="csrf-token" content="...">
+})
+```
+
+Di dalam template HTML:
+
+```html
+<form method="POST" action="/users/store">
+    {{ safe .CSRFField }}
+    <!-- input form lainnya -->
+</form>
 ```
 
 ---
 
-Lanjut ke [Upload Library](/id/guide/10-upload) untuk upload file dan image processing.
+Lanjut ke [Upload Library](/id/guide/10-upload) untuk upload file aman dan pemrosesan gambar.

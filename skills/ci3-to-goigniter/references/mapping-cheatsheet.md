@@ -12,7 +12,7 @@ This cheatsheet provides an exhaustive side-by-side API dictionary and migration
 | **HTTP Engine** | Apache / Nginx + PHP-FPM (`index.php`) | Native standalone HTTP server (`net/http` stdlib) |
 | **Core Instance** | Global super-object `$CI =& get_instance()` or `$this->...` | Explicit `*core.Context` passed to handlers, `*core.Application` |
 | **Controller Base** | `class Controller extends CI_Controller` | `type Controller struct { core.Controller }` |
-| **Package Imports** | `$this->load->library()`, `$this->load->helper()` | Explicit Go imports (e.g. `goigniter/system/core`, `goigniter/system/libraries/...`) |
+| **Package Imports** | `$this->load->library()`, `$this->load->helper()` | Explicit Go imports (e.g. `github.com/semutdev/goigniter/system/core`, `github.com/semutdev/goigniter/system/libraries/...`) |
 | **Data Flow** | Associative arrays (`$data['title'] = '...'`) | Structs or `core.Map{"Title": "..."}` (`map[string]any`) |
 
 ---
@@ -490,7 +490,7 @@ if session.HasFlash(c, "success") {
 
 ## 7. Database & Query Builder (Active Record)
 
-GoIgniter provides an Active Record-inspired Query Builder in `github.com/semutdev/goigniter/system/libraries/database` with drivers for MySQL (`go-sql-driver/mysql`) and zero-CGO SQLite (`modernc.org/sqlite`).
+GoIgniter provides an Active Record-inspired Query Builder in `github.com/semutdev/goigniter/system/libraries/database` with pure-Go drivers for SQLite (`modernc.org/sqlite`), MySQL (`go-sql-driver/mysql`), and PostgreSQL (`lib/pq`).
 
 ### 7.1 Connection Setup
 

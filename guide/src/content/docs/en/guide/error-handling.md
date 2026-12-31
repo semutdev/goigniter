@@ -1,10 +1,6 @@
 ---
 title: Error Handling & Shutdown
 description: Centralized HTTP error handling, content negotiation, and graceful server shutdown in Goigniter.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Goigniter provides centralized error handling (`core.ErrorHandler` and `core.HTTPError`) alongside built-in graceful shutdown (`app.RunGraceful` and `app.Shutdown`) for zero-downtime deployments.

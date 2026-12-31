@@ -4,11 +4,29 @@ description: Version history and release notes for Goigniter.
 sidebar:
   order: 12
   badge:
-    text: v0.7.0
+    text: v1.0.0
     variant: tip
 ---
 
-Current version: **`v0.7.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [v1.0.0 Roadmap](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+Current version: **`v1.0.0`** · [GitHub Releases](https://github.com/semutdev/goigniter/releases) · [v1.0.0 Roadmap](https://github.com/semutdev/goigniter/blob/main/docs/roadmap-v1.md)
+
+---
+
+## v1.0.0 — 2026-12-31
+
+### Added
+- **Stable `v1.0.0` Public API Freeze**: finalized and audited all public packages across `system/core`, `system/middleware`, `system/libraries/*` (`database`, `migration`, `validation`, `pagination`, `session`, `upload`, `cache`, `email`, `log`), `system/helpers`, and `cmd/goigniter` under Semantic Versioning guarantees.
+- **Full `system/` Unit Test & Benchmark Coverage**: added unit tests for `system/helpers`, `system/libraries/database/drivers`, and `system/middleware` CSRF hardening, plus core router/context pool and Query Builder benchmarks.
+- **Contributor Guide** (`CONTRIBUTING.md`): documented core design principles (`net/http` stdlib, No ORM by design, zero CGO, SemVer `v1.x`), repository layout, and verification checks.
+
+### Changed
+- **Complete Guide & Example Sync**: updated **Templates**, **Helpers & Security**, **File Upload**, **Middleware**, and **Agentic Migration** guides (EN & ID), `starter/` (SQLite/MySQL/PostgreSQL via `core.LoadConfig`), `examples/autoroute`, `examples/full-crud`, and `README.md` for `v1.0.0`.
+- Replaced deprecated `strings.Title` in `system/helpers/template.go` with a UTF-8 title-casing helper.
+
+### Security & Fixes
+- Hardened CSRF middleware (`system/middleware/csrf.go`) with strict hex length validation on incoming `csrf_token` cookies, HTML attribute escaping in `CSRFFormField`/`CSRFMetaTag`, and `crypto/subtle.ConstantTimeCompare`.
+- Protected `helpers.BaseURL()` / `helpers.Init()` with `sync.RWMutex` and added `helpers.Reset()`.
+- Updated `app.Static(prefix, root)` to use `http.StripPrefix` without mutating `c.Request.URL.Path` and added `HEAD` support.
 
 ---
 

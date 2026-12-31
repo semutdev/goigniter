@@ -1,141 +1,126 @@
 ---
-title: Helpers
-description: Utility functions available in Goigniter.
+title: Helpers, Sessions & CSRF
+description: URL helpers, encrypted cookie sessions, flash messages, CSRF tokens, and debug utilities in Goigniter.
 sidebar:
   order: 9
 ---
 
-Helpers are utility functions accessible from templates and Go code.
+This page covers Goigniter's everyday utility packages: `system/helpers`, `system/libraries/session`, and `system/middleware` CSRF helpers.
 
-## Template Helpers
+## URL & Template Helpers (`system/helpers`)
 
-These helpers are available inside HTML templates via the `helper` function:
-
-### base_url
-
-Returns the base URL of the application:
-
-```html
-<link rel="stylesheet" href='{{ helper "base_url" "/static/css/style.css" }}'>
-```
-
-### site_url
-
-Returns a full URL for a given route:
-
-```html
-<a href='{{ helper "site_url" "/products/detail/5" }}'>Detail</a>
-```
-
-### asset_url
-
-Returns a URL for static assets:
-
-```html
-<img src='{{ helper "asset_url" "/images/logo.png" }}'>
-```
-
-### is_active
-
-Returns a CSS class if the current route matches:
-
-```html
-<a href="/" class='{{ helper "is_active" "/" "active" }}'>Home</a>
-```
-
-### excerpt
-
-Truncates text to a specified length with ellipsis:
-
-```html
-<p>{{ helper "excerpt" .Description 100 }}</p>
-```
-
-### date
-
-Formats a time value:
-
-```html
-<p>{{ helper "date" .CreatedAt "2006-01-02" }}</p>
-```
-
-### nl2br
-
-Converts newlines to `<br>` tags:
-
-```html
-<p>{{ helper "nl2br" .Description }}</p>
-```
-
-## Code Helpers
-
-These functions are available in Go code:
-
-### Session
+Initialize the base URL during application startup:
 
 ```go
-import "goigniter/system/helpers"
+import "github.com/semutdev/goigniter/system/helpers"
 
-// Set session data
-helpers.SessionSet(c.Ctx, "user_id", "1")
+helpers.Init(cfg.AppURL())
 
-// Get session data
-userId := helpers.SessionGet(c.Ctx, "user_id")
-
-// Delete session data
-helpers.SessionDelete(c.Ctx, "user_id")
-
-// Destroy entire session
-helpers.SessionDestroy(c.Ctx)
+home := helpers.BaseURL()                     // "http://localhost:8080"
+edit := helpers.SiteURL("/users/edit/5")      // "http://localhost:8080/users/edit/5"
+logo := helpers.AssetURL("images/logo.png")   // "http://localhost:8080/public/images/logo.png"
 ```
 
-### Encryption
+Inside HTML templates loaded with `helpers.AllTemplateFuncs()`:
 
-```go
-// Encrypt data
-token, _ := helpers.Encrypt("sensitive-data")
-
-// Decrypt data
-decrypted, _ := helpers.Decrypt(token)
-
-// Hash a password
-hash, _ := helpers.HashPassword("secret123")
-
-// Verify a password
-isValid := helpers.CheckPassword("secret123", hash)
+```html
+<link rel="stylesheet" href='{{ base_url "/static/css/style.css" }}'>
+<a href='{{ site_url "/products/5" }}'>{{ title .Product.Name }}</a>
 ```
 
-### Validation
+### Debug Helper (`PrintDebug`)
+
+Inspect structs, maps, or slices formatted cleanly in stdout during development:
 
 ```go
-import "goigniter/system/helpers"
+helpers.PrintDebug(core.Map{"User": user, "Filters": filters})
+```
 
-// Validate email
-if helpers.ValidEmail("user@example.com") {
-    // email is valid
+## Encrypted Cookie Sessions & Flashdata (`system/libraries/session`)
+
+Sessions are signed with **HMAC-SHA256** and encrypted with **AES-256-GCM** so clients cannot read or tamper with session values.
+
+### Initialization
+
+```go
+import "github.com/semutdev/goigniter/system/libraries/session"
+
+session.Init(session.Config{
+	Secret:   cfg.AppKey(), // must be >= 32 characters (e.g. openssl rand -hex 32)
+	MaxAge:   86400,
+	HttpOnly: true,
+	Secure:   cfg.IsProduction(),
+})
+```
+
+### Reading & Writing Session Data
+
+```go
+sess := session.Get(c)
+
+// Write values and persist cookie
+sess.Set("user_id", 42)
+sess.Set("role", "admin")
+if err := sess.Save(c); err != nil {
+	return err
 }
 
-// Validate URL
-if helpers.ValidURL("https://example.com") {
-    // URL is valid
-}
+// Read values
+userID := sess.GetInt("user_id")
+role := sess.GetString("role")
+
+// Remove a key or destroy the entire session on logout
+sess.Delete("role")
+_ = sess.Save(c)
+
+sess.Destroy(c)
 ```
 
-### CSRF Protection
+### Flash Messages
+
+Flash messages survive for a single redirect and are automatically cleared once read:
 
 ```go
-// Generate CSRF token
-token := helpers.CSRFToken(c.Ctx)
+// Before redirect
+session.SetFlash(c, "success", "Profile updated successfully!")
+return c.Redirect(302, "/profile")
 
-// Get CSRF field name
-field := helpers.CSRFFieldName()
+// On the next request
+msg := session.GetFlash(c, "success")
+```
 
-// Validate CSRF token
-if helpers.CSRFValid(c.Ctx, token) {
-    // valid token
-}
+## CSRF Protection (`system/middleware`)
+
+Enable double-submit CSRF protection with constant-time token comparison:
+
+```go
+import "github.com/semutdev/goigniter/system/middleware"
+
+app.Use(middleware.CSRFWithConfig(middleware.CSRFConfig{
+	Secure:  cfg.IsProduction(),
+	Skipper: middleware.CSRFAPISkipper("/api/"),
+}))
+```
+
+Pass the token or ready-to-render HTML field to your views:
+
+```go
+return c.View("users/form", core.Map{
+	"CSRFToken": middleware.CSRFToken(c),
+	"CSRFField": middleware.CSRFFormField(c), // <input type="hidden" name="csrf_token" value="...">
+	"CSRFMeta":  middleware.CSRFMetaTag(c),   // <meta name="csrf-token" content="...">
+})
+```
+
+In your HTML template (using `safe` for the framework-generated, HTML-escaped field):
+
+```html
+<form method="POST" action="/users/store">
+    {{ safe .CSRFField }}
+    <!-- form inputs -->
+</form>
 ```
 
 ---
 
-Next: [Upload Library](/en/guide/10-upload) for file uploads and image processing.
+Next: [Upload Library](/en/guide/10-upload) for secure file uploads and image processing.

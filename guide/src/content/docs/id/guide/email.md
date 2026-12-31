@@ -1,10 +1,6 @@
 ---
 title: Email (SMTP)
 description: Mengirim email teks, template HTML, dan lampiran lewat SMTP serta pengujian dengan MemoryMailer di Goigniter.
-sidebar:
-  badge:
-    text: Baru
-    variant: tip
 ---
 
 Goigniter menyertakan library email tanpa dependency eksternal (`system/libraries/email`) dengan interface `Mailer`, driver `SMTPMailer` pure-Go (mendukung STARTTLS & implicit TLS port 465, `CC`/`BCC`, template HTML, lampiran file, dan proteksi header injection), serta `MemoryMailer` untuk unit testing cepat.

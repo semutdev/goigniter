@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"os"
 
 	"full-crud/application/config"
 	"full-crud/database"
@@ -12,7 +11,6 @@ import (
 	_ "full-crud/application/controllers"
 	_ "full-crud/application/controllers/admin"
 
-	"github.com/joho/godotenv"
 	"github.com/semutdev/goigniter/system/core"
 	"github.com/semutdev/goigniter/system/helpers"
 	"github.com/semutdev/goigniter/system/libraries/session"
@@ -20,29 +18,31 @@ import (
 )
 
 func main() {
-	// Load env
-	godotenv.Load()
+	// Load .env and configuration via built-in zero-dependency loader
+	cfg, err := core.LoadConfig()
+	if err != nil {
+		log.Fatalf("Failed to load config: %v", err)
+	}
 
 	// Connect to DB
 	config.ConnectDB()
+	defer config.DB.Close()
 
 	// Run seeder if DB_SEED=true (this also creates tables)
-	if os.Getenv("DB_SEED") == "true" {
+	if cfg.Bool("DB_SEED") {
 		database.Seed(config.DB)
 	}
 
 	// Create app
 	app := core.New()
+	app.SetConfig(cfg)
 
 	// Initialize helpers
-	port := os.Getenv("APP_PORT")
-	if port == "" {
-		port = ":8080"
-	}
-	helpers.Init("http://localhost" + port)
+	port := cfg.Port()
+	helpers.Init(cfg.AppURL())
 
 	// Initialize session
-	sessionSecret := os.Getenv("APP_KEY")
+	sessionSecret := cfg.AppKey()
 	if len(sessionSecret) < session.MinSecretLength {
 		log.Fatal("APP_KEY must be set to at least 32 characters (generate one with: openssl rand -hex 32)")
 	}
@@ -52,7 +52,7 @@ func main() {
 	})
 
 	// Load templates
-	if err := app.LoadTemplatesWithFuncs("./application/views", true, helpers.AllTemplateFuncs()); err != nil {
+	if err := app.LoadTemplatesWithFuncs("./application/views", cfg.Debug(), helpers.AllTemplateFuncs()); err != nil {
 		log.Printf("Warning: Could not load templates: %v", err)
 	}
 
@@ -73,7 +73,6 @@ func main() {
 
 	// Custom routes for auth with parameters
 	app.GET("/auth/activate/:selector/:code", func(c *core.Context) error {
-		// Forward to auth controller activate
 		return c.Redirect(302, "/auth/activate")
 	})
 
@@ -89,5 +88,5 @@ func main() {
 	fmt.Println("Note: Run with DB_SEED=true to create tables and admin user")
 	fmt.Println()
 
-	log.Fatal(app.Run(port))
+	log.Fatal(app.RunGraceful(port))
 }

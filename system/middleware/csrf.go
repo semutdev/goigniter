@@ -2,7 +2,9 @@ package middleware
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
+	"html"
 	"net/http"
 	"strings"
 
@@ -118,18 +120,16 @@ func isSafeMethod(method string) bool {
 		method == http.MethodOptions
 }
 
-// getOrCreateToken gets existing token from cookie or creates a new one
+// getOrCreateToken gets existing valid hex token from cookie or creates a new one.
 func getOrCreateToken(c *core.Context, config *CSRFConfig) string {
-	// Try to get existing token from cookie
 	cookie, err := c.Cookie(config.CookieName)
-	if err == nil && cookie.Value != "" {
+	if err == nil && isValidCSRFToken(cookie.Value, config.TokenLength) {
 		return cookie.Value
 	}
 
-	// Generate new token
+	// Generate new token (discards missing or malformed/injected cookie values)
 	token := generateCSRFToken(config.TokenLength)
 
-	// Set cookie
 	newCookie := &http.Cookie{
 		Name:     config.CookieName,
 		Value:    token,
@@ -142,6 +142,14 @@ func getOrCreateToken(c *core.Context, config *CSRFConfig) string {
 	c.SetCookie(newCookie)
 
 	return token
+}
+
+func isValidCSRFToken(s string, byteLen int) bool {
+	if byteLen <= 0 || len(s) != byteLen*2 {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
 }
 
 // validateCSRFToken validates the CSRF token from request
@@ -190,16 +198,9 @@ func generateCSRFToken(length int) string {
 	return hex.EncodeToString(b)
 }
 
-// constantTimeEqual compares two strings in constant time
+// constantTimeEqual compares two strings in constant time.
 func constantTimeEqual(a, b string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	result := byte(0)
-	for i := 0; i < len(a); i++ {
-		result |= a[i] ^ b[i]
-	}
-	return result == 0
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
 // Errors
@@ -223,22 +224,22 @@ func CSRFToken(c *core.Context) string {
 	return token
 }
 
-// CSRFFormField generates a hidden form field with the CSRF token
+// CSRFFormField generates an HTML-escaped hidden form field with the CSRF token.
 func CSRFFormField(c *core.Context) string {
 	token := CSRFToken(c)
 	if token == "" {
 		return ""
 	}
-	return `<input type="hidden" name="csrf_token" value="` + token + `">`
+	return `<input type="hidden" name="csrf_token" value="` + html.EscapeString(token) + `">`
 }
 
-// CSRFMetaTag generates a meta tag with the CSRF token for AJAX requests
+// CSRFMetaTag generates an HTML-escaped meta tag with the CSRF token for AJAX/HTMX requests.
 func CSRFMetaTag(c *core.Context) string {
 	token := CSRFToken(c)
 	if token == "" {
 		return ""
 	}
-	return `<meta name="csrf-token" content="` + token + `">`
+	return `<meta name="csrf-token" content="` + html.EscapeString(token) + `">`
 }
 
 // CSRFSkipper creates a skipper function for certain paths

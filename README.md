@@ -5,37 +5,32 @@
 </p>
 
 <p align="center">
-  <strong>A lightweight Go web framework inspired by CodeIgniter, built on net/http stdlib.</strong><br>
-  <a href="https://github.com/semutdev/goigniter/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/version-v0.7.0-00ADD8" alt="Version v0.7.0"></a>
+  <strong>A lightweight Go MVC web framework inspired by CodeIgniter, built on net/http stdlib.</strong><br>
+  <a href="https://github.com/semutdev/goigniter/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/version-v1.0.0-00ADD8" alt="Version v1.0.0"></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/go-1.24%2B-00ADD8" alt="Go 1.24+"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-00ADD8" alt="MIT License"></a>
 </p>
-
-> **Under Development** - This framework is still in active development. API may change without notice. Not recommended for production use yet.
 
 ## Features
 
-- Zero external HTTP dependencies (net/http stdlib)
-- CodeIgniter-inspired routing & controllers
-- **CI3-style Query Builder** (no ORM by design — SQLite, MySQL & PostgreSQL out of the box)
-- **Database Migrations** (`up`, `rollback`, `reset`, `status` via CLI or Go/`embed.FS`)
-- **Form & Request Validation** (form, query, and JSON struct validation)
-- **Pagination library** with Query Builder & HTML/HTMX link integration
-- **Central Config & `.env` loader** (zero external dependencies)
-- **Production ready:** Graceful shutdown (`SIGINT`/`SIGTERM`), centralized `HTTPError` handler (JSON/HTML negotiation), and structured `slog` logging (`text`/`json`)
-- **Email & Cache libraries:** Pure-Go SMTP + mock mailer, and thread-safe Memory & File caches
-- Built-in middleware (logger, structured logger, recovery, CORS, rate limit, auth)
-- **Security features:** CSRF protection, Security headers, Encrypted sessions
-- Template engine with hot reload
-- Session management (cookie-based, HMAC signed + AES encrypted)
-- Auto-routing support
-- **CLI tooling** - `goigniter new`, `make:controller`, `make:model`, `make:migration`, `migrate`
-- Secure file upload with MIME validation
+- **Zero external HTTP dependencies** — built directly on Go's `net/http` stdlib with a custom radix-tree router & `sync.Pool` context
+- **CodeIgniter-inspired MVC & AutoRoute** — explicit routing, route groups, and reflection-based controller auto-routing
+- **CI3-style Query Builder** — no ORM by design; pure-Go **SQLite**, **MySQL**, and **PostgreSQL** (`$1, $2` rebinding & `RETURNING id`) out of the box with zero CGO
+- **Database Migrations** — tracked schema migrations (`up`, `rollback`, `reset`, `status`) via CLI, SQL files, `embed.FS`, or Go callbacks
+- **Form & Request Validation** — form, query, and JSON struct validation (`required`, `email`, `min_length`, custom rules, `BindAndValidate`)
+- **Pagination Library** — Query Builder `Paginate` integration with JSON metadata and XSS-safe HTML/HTMX links
+- **Central Config & `.env` Loader** — zero-dependency `.env` parser and typed config accessors
+- **Production Runtime** — graceful `SIGINT`/`SIGTERM` shutdown (`RunGraceful`), centralized `HTTPError` handler (JSON/HTML content negotiation), and structured `slog` logging (`text`/`json`)
+- **Email & Cache Libraries** — pure-Go `SMTPMailer` + test `MemoryMailer`, and thread-safe `MemoryStore` & `FileStore` caches
+- **Built-in Middleware & Security** — CSRF protection, Security Headers, HMAC-SHA256 + AES-256-GCM encrypted cookie sessions, CORS, Rate Limiting, Recovery, and Auth
+- **Template Engine & Secure Uploads** — `html/template` with hot reload & CI3 helpers, plus MIME-validated file uploads and pure-Go image processing
+- **CLI Tooling** — `goigniter new`, `make:controller`, `make:model`, `make:migration`, and `migrate`
 
 ---
 
-## Create New Project
+## Create a New Project
 
-All you need is [Go](https://go.dev/dl/) 1.24+. No C compiler, no database server: SQLite is built in. Works the same on Windows, macOS and Linux.
+All you need is [Go](https://go.dev/dl/) 1.24+. No C compiler, no database server: pure-Go SQLite is built in. Works identically on Linux, macOS, and Windows.
 
 ```bash
 go install github.com/semutdev/goigniter/cmd/goigniter@latest
@@ -44,66 +39,83 @@ cd myapp
 go run .
 ```
 
-Open http://localhost:8080 and log in as `admin@admin.com`. The admin password is printed in the console on the first run (or set `ADMIN_PASSWORD` in `.env` before starting). Tables are created automatically.
+Open http://localhost:8080 and log in as `admin@admin.com`. The initial admin password is generated and printed in the console on the first run (or set `ADMIN_PASSWORD` in `.env` before starting). Database migrations run automatically on startup.
 
-Without installing the CLI:
+Without installing the CLI binary globally:
 
 ```bash
 go run github.com/semutdev/goigniter/cmd/goigniter@latest new myapp
 ```
 
-### Options
+### CLI Options (`goigniter new`)
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `--module` | Go module path | (project name) |
-| `--db` | Database type (sqlite/mysql/postgres) | sqlite |
-| `--db-host` | Database host | 127.0.0.1 |
-| `--db-port` | Database port | 3306 (mysql), 5432 (postgres) |
-| `--db-user` | Database user | root (mysql), postgres (postgres) |
-| `--db-pass` | Database password | (empty) |
-| `--db-name` | Database name | (project name) |
-| `--skip-tidy` | Don't run `go mod tidy` | false |
+| `--module` | Go module path | `(project name)` |
+| `--db` | Database driver (`sqlite`, `mysql`, `postgres`) | `sqlite` |
+| `--db-host` | Database host | `127.0.0.1` |
+| `--db-port` | Database port | `3306` (mysql), `5432` (postgres) |
+| `--db-user` | Database user | `root` (mysql), `postgres` (postgres) |
+| `--db-pass` | Database password | `(empty)` |
+| `--db-name` | Database name | `(project name)` |
+| `--skip-tidy` | Skip running `go mod tidy` | `false` |
 
 ```bash
 goigniter new myapp --db=mysql --db-user=root --db-pass=password --db-name=myapp
 goigniter new myapp --db=postgres --db-user=postgres --db-pass=password --db-name=myapp
 ```
 
+### Code Generators & Migrations
+
+Inside an existing project:
+
+```bash
+goigniter make:controller Product
+goigniter make:model Product
+goigniter make:migration create_products_table
+
+goigniter migrate
+goigniter migrate:status
+goigniter migrate:rollback
+```
+
 ### Generated Project Includes
 
-- **Login System** - Session-based authentication
-- **Admin Dashboard** - Stats, user management (CRUD), settings
-- **HTMX + Minimal CSS** - Modern UI without page reloads
-- **SQLite/MySQL** - Choose your database
-
-The old `curl ... setup.sh | bash` one-liner still works; it now runs this CLI.
+- **Authentication** — Encrypted session login/logout & CSRF protection
+- **Admin Dashboard** — Overview stats, user CRUD with validation & pagination, settings
+- **Tracked SQL Migrations** — `database/migrations/` + automatic startup runner
+- **HTMX + Minimal CSS** — Fast interactive UI without heavy frontend build steps
+- **SQLite / MySQL / PostgreSQL** — Switchable via `.env`
 
 ---
 
 ## Manual Quick Start
 
-If you prefer to build manually without the setup script:
+To embed GoIgniter directly in your own Go module:
 
 ```go
 package main
 
 import (
-    "goigniter/system/core"
-    "goigniter/system/middleware"
+	"log"
+
+	"github.com/semutdev/goigniter/system/core"
+	"github.com/semutdev/goigniter/system/middleware"
 )
 
 func main() {
-    app := core.New()
+	app := core.New()
 
-    app.Use(middleware.Logger())
-    app.Use(middleware.Recovery())
+	app.Use(middleware.Logger())
+	app.Use(middleware.Recovery())
 
-    app.GET("/", func(c *core.Context) error {
-        return c.JSON(200, core.Map{"message": "Hello GoIgniter!"})
-    })
+	app.GET("/", func(c *core.Context) error {
+		return c.JSON(200, core.Map{"message": "Hello GoIgniter!"})
+	})
 
-    app.Run(":8080")
+	if err := app.RunGraceful(":8080"); err != nil {
+		log.Fatal(err)
+	}
 }
 ```
 
@@ -113,33 +125,44 @@ func main() {
 
 | Example | Description | Run |
 |---------|-------------|-----|
-| `examples/simple` | Basic routing & JSON response | `go run examples/simple/main.go` |
-| `examples/autoroute` | Controller auto-routing | `go run examples/autoroute/main.go` |
-| `examples/views` | Template rendering | `cd examples/views && go run main.go` |
-| `examples/database` | Query builder (SQLite) | `go run examples/database/main.go` |
-| `examples/full-crud` | Full CRUD with database (Query Builder) | `cd examples/full-crud && go run main.go` |
+| `examples/simple` | Routing, groups, sessions & JSON/HTML responses | `go run ./examples/simple` |
+| `examples/autoroute` | Reflection-based controller `AutoRoute` & `Routes()` | `go run ./examples/autoroute` |
+| `examples/views` | `html/template` rendering, helpers & flash messages | `cd examples/views && go run .` |
+| `examples/database` | CI3-style Query Builder (SQLite/MySQL) | `go run ./examples/database` |
+| `examples/full-crud` | Complete MVC CRUD application | `cd examples/full-crud && go run .` |
 
 ## Documentation
 
-- [Documentation Site](https://goigniter.semut.dev) - Bilingual guide (EN & ID)
-- [Examples](./examples/) - Usage patterns
-- [Security Guide](./docs/security.md) - Security best practices
-- [Changelog](./CHANGELOG.md) - Release history (`v0.7.0`)
-- [v1.0.0 Roadmap](./docs/roadmap-v1.md) - Milestone & issue plan
+- [Documentation Site](https://goigniter.semut.dev) — Bilingual guide (English & Bahasa Indonesia)
+- [Examples](./examples/) — Runnable usage patterns
+- [Security Guide](./docs/security.md) — Security architecture & best practices
+- [Changelog](./CHANGELOG.md) — Release history (`v1.0.0`)
+- [Contributing](./CONTRIBUTING.md) — Development workflow & guidelines
+- [v1.0.0 Roadmap](./docs/roadmap-v1.md) — Milestone & architecture history
 
 ## Project Structure
 
 ```
 goigniter/
 ├── system/
-│   ├── core/           # Core framework (router, context, controller)
-│   ├── middleware/     # Built-in middleware
-│   ├── libraries/      # Session, database query builder
-│   └── helpers/        # URL helpers, template funcs
-├── cmd/goigniter/      # CLI: `goigniter new` (templates/ holds the generated files)
-├── examples/           # Usage examples
-├── starter/            # Minimal starter template
-└── setup/setup.sh      # Legacy curl installer, runs the CLI
+│   ├── core/           # Application, Config/.env, Radix Router, Context, Controller, HTTPError, Shutdown
+│   ├── middleware/     # Logger, StructuredLogger, Recovery, CORS, CSRF, RateLimit, SecurityHeaders, Auth
+│   ├── libraries/
+│   │   ├── database/   # CI3-style Query Builder & SQLite/MySQL/PostgreSQL drivers
+│   │   ├── migration/  # Versioned database schema migrations
+│   │   ├── validation/ # Form, query & struct validator
+│   │   ├── pagination/ # Pagination metadata & HTML/HTMX links
+│   │   ├── session/    # Signed & AES-256-GCM encrypted cookie sessions
+│   │   ├── upload/     # MIME-validated uploads & pure-Go image processing
+│   │   ├── cache/      # Thread-safe Memory & File caches
+│   │   ├── email/      # Pure-Go SMTPMailer & MemoryMailer
+│   │   └── log/        # Structured slog logger
+│   └── helpers/        # URL, HTML template & debug helpers
+├── cmd/goigniter/      # CLI (`new`, `make:*`, `migrate*`) & project templates
+├── skills/             # Agentic CodeIgniter 3 -> GoIgniter migration skill
+├── examples/           # Runnable example apps
+├── starter/            # Minimal standalone starter template
+└── guide/              # Bilingual Astro Starlight documentation website
 ```
 
 ## License
